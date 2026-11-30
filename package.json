@@ -9,6 +9,7 @@
     "node": ">=22.13"
   },
   "scripts": {
+    "launch": "node scripts/launch.js",
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "seed:demo": "node server/seed.js --demo",

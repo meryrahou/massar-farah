@@ -6,18 +6,21 @@ No documents are ever uploaded or stored.
 
 ## Run it
 
-Requires **Node.js 22.13+** (uses the built-in `node:sqlite`, no native modules).
+Requires **Node.js 22.13+** (https://nodejs.org). Then just:
 
-```bash
-cd massar
-npm install
-cp .env.example .env        # then edit it (see below)
-npm run seed:demo           # optional: demo institution with sample data
-npm start                   # http://localhost:3000
-```
+| | |
+|---|---|
+| **macOS / Linux** | double-click **`run.command`** (or `./run.command` in a terminal) |
+| **Windows** | double-click **`run.bat`** |
+| **Any terminal** | `npm run launch` |
 
-On first start a **platform super-admin** is created from `SUPERADMIN_EMAIL`. If `SUPERADMIN_PASSWORD`
-is empty, a one-time "set password" link is printed in the server log.
+The launcher does everything: installs dependencies (first run), creates `.env` with generated passwords
+(first run), creates the demo institution, picks a free port if 3000 is busy, starts the server, opens the
+browser and prints the logins. `Ctrl+C` stops it.
+
+Options: `npm run launch -- --reset` (wipe local data), `--no-open`, `--no-demo`.
+
+Manual alternative: `npm install`, `cp .env.example .env` (edit it), `npm run seed:demo`, `npm start`.
 
 ## Accounts & roles
 
