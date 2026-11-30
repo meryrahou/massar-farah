@@ -64,7 +64,7 @@ if (firstRun && process.env.DEMO_ENABLED === 'true' && !args.has('--no-demo')) {
 const net = require('node:net');
 const portFree = port => new Promise(res => {
   const srv = net.createServer().once('error', () => res(false)).once('listening', () => srv.close(() => res(true)));
-  srv.listen(port, '127.0.0.1');
+  srv.listen(port); // same address the server uses (all interfaces), so IPv4- and IPv6-only listeners are both detected
 });
 
 (async () => {
