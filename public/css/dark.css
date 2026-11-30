@@ -1,0 +1,66 @@
+/* MASSAR — dark theme. Applied when <html> has class "dark".
+   Screen only: printing and PDF exports always use the light official layout. */
+@media screen {
+  html.dark { color-scheme: dark; }
+  html.dark body { background-color: #0b1420; color: #dbe4ee; }
+
+  /* ---- surfaces ---- */
+  html.dark .bg-white, html.dark .focus\:bg-white:focus { background-color: #111c2b; }
+  html.dark .bg-slate-50, html.dark .bg-massar-bg, html.dark .hover\:bg-slate-50:hover, html.dark .hover\:bg-massar-bg:hover { background-color: #15233a; }
+  html.dark .bg-slate-50\/70, html.dark .bg-slate-50\/60 { background-color: rgba(21, 35, 58, .7); }
+  html.dark .bg-slate-100, html.dark .bg-slate-100\/80, html.dark .hover\:bg-slate-100:hover { background-color: #1b2b42; }
+  html.dark .hover\:bg-slate-200\/70:hover { background-color: #22344d; }
+  html.dark .bg-massar-tealSoft, html.dark .bg-massar-tealSoft\/40, html.dark .bg-massar-tealSoft\/60, html.dark .bg-massar-tealSoft\/70 { background-color: rgba(31, 163, 166, .14); }
+
+  /* navy buttons / table headers: a step lighter than the page so they stay visible */
+  html.dark .bg-massar-navy { background-color: #17436b; }
+  html.dark .hover\:bg-massar-navyDark:hover, html.dark .hover\:bg-massar-navy:hover { background-color: #1d5283; }
+  html.dark #appSidebar.bg-massar-navy { background-color: #0e2236; }
+  html.dark header.bg-white { background-color: #0e1928; }
+
+  /* ---- borders ---- */
+  html.dark .border-slate-100, html.dark .border-slate-200, html.dark .border-slate-200\/80, html.dark .border-massar-border { border-color: #24364d; }
+  html.dark .border-slate-300 { border-color: #2f4560; }
+  html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #1f3046; }
+  html.dark .border-massar-navy { border-color: #2c5f8f; }
+
+  /* ---- text ---- */
+  html.dark .text-massar-navy, html.dark .hover\:text-massar-navy:hover { color: #e6edf5; }
+  html.dark .text-massar-navyLight { color: #7fb0dd; }
+  html.dark .text-massar-teal { color: #34c0c3; }
+  html.dark .text-slate-800 { color: #e2e8f0; }
+  html.dark .text-slate-700, html.dark .hover\:text-slate-700:hover { color: #c8d3e0; }
+  html.dark .text-slate-600, html.dark .hover\:text-slate-600:hover { color: #a9b6c7; }
+  html.dark .text-slate-500 { color: #8d9cb1; }
+  html.dark .text-slate-400 { color: #6f8198; }
+  html.dark .placeholder-slate-400::placeholder, html.dark ::placeholder { color: #5f7189; }
+
+  /* ---- status tints (emerald / sky / amber / rose / violet) ---- */
+  html.dark .bg-emerald-50 { background-color: rgba(16, 185, 129, .13); }
+  html.dark .border-emerald-200 { border-color: rgba(16, 185, 129, .38); }
+  html.dark .text-emerald-700, html.dark .text-emerald-600 { color: #4ade9a; }
+  html.dark .bg-sky-50 { background-color: rgba(56, 189, 248, .12); }
+  html.dark .border-sky-200 { border-color: rgba(56, 189, 248, .35); }
+  html.dark .text-sky-700, html.dark .text-sky-600 { color: #6cc9f5; }
+  html.dark .bg-amber-50, html.dark .bg-amber-50\/60 { background-color: rgba(245, 158, 11, .12); }
+  html.dark .border-amber-200, html.dark .border-amber-200\/70, html.dark .border-amber-300 { border-color: rgba(245, 158, 11, .38); }
+  html.dark .text-amber-900, html.dark .text-amber-800, html.dark .text-amber-700 { color: #fcc75a; }
+  html.dark .text-amber-600 { color: #fbbf24; }
+  html.dark .bg-rose-50, html.dark .hover\:bg-rose-50:hover { background-color: rgba(244, 63, 94, .13); }
+  html.dark .border-rose-200, html.dark .border-rose-300 { border-color: rgba(244, 63, 94, .4); }
+  html.dark .text-rose-900, html.dark .text-rose-700, html.dark .text-rose-600 { color: #fb8fa1; }
+  html.dark .bg-violet-50 { background-color: rgba(139, 92, 246, .14); }
+  html.dark .border-violet-200 { border-color: rgba(139, 92, 246, .4); }
+  html.dark .text-violet-700 { color: #b9a3fb; }
+
+  /* ---- form controls without an explicit background ---- */
+  html.dark input:not([type=checkbox]):not([type=radio]), html.dark select, html.dark textarea { background-color: #0f1a29; color: #e2e8f0; }
+  html.dark input:disabled { background-color: #1b2b42; color: #8d9cb1; }
+
+  /* ---- misc ---- */
+  html.dark .tgda-grid th, html.dark .tgda-grid td { border-color: #2f4560; }
+  html.dark .tgda-grid thead th { background: #15233a; color: #e6edf5; }
+  html.dark ::-webkit-scrollbar-track { background: #0f1a29; }
+  html.dark ::-webkit-scrollbar-thumb { background: #2f4560; }
+  html.dark details summary { color: #e6edf5; }
+}

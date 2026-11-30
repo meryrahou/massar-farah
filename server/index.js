@@ -1,0 +1,63 @@
+'use strict';
+require('dotenv').config();
+const path = require('node:path');
+const express = require('express');
+const cookieParser = require('cookie-parser');
+
+const { HttpError } = require('./util');
+const auth = require('./auth');
+const mailer = require('./mailer');
+const push = require('./push');
+const digest = require('./digest');
+const { bootstrap } = require('./seed');
+
+mailer.init();
+push.init();
+bootstrap();
+
+const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? 1 : false);
+
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'same-origin',
+    'X-Frame-Options': 'DENY',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  });
+  next();
+});
+app.use(express.json({ limit: '200kb' }));
+app.use(cookieParser());
+app.use(auth.loadUser);
+
+// CSRF defence for cookie-authenticated JSON API: state-changing requests must
+// come from our own origin (browsers always send Origin on cross-site POSTs).
+app.use('/api', (req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const origin = req.get('origin');
+  if (origin && new URL(origin).host !== req.get('host')) return res.status(403).json({ error: 'bad_origin' });
+  next();
+});
+
+app.use('/api', require('./routes/public').router);
+app.use('/api/app', require('./routes/app').router);
+app.use('/api/admin', require('./routes/admin').router);
+app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }));
+
+app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h', index: 'index.html' }));
+app.get('*', (_req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
+
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, _next) => {
+  if (err instanceof HttpError) return res.status(err.status).json({ error: err.code, ...(err.extra || {}) });
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'bad_json' });
+  console.error('[error]', req.method, req.path, err);
+  res.status(500).json({ error: 'server_error' });
+});
+
+digest.schedule();
+
+const PORT = Number(process.env.PORT || 3000);
+app.listen(PORT, () => console.log(`[massar] listening on http://localhost:${PORT}`));

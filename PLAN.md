@@ -1,0 +1,51 @@
+# MASSAR — from HTML mockup to working product
+
+## Understanding
+MASSAR (مسار) is a multi-tenant SaaS for Algerian institutions to manage their
+TGDA (جداول تسيير وثائق النشاط): org structure → retention rules → metadata-only
+tracking cards → automatic due-date computation → approval workflow → audit log →
+reports. No documents are ever uploaded. Paid access (1 year / 2 years) via
+Le Kiosque, activated after payment (CCP / cheque / bank transfer).
+
+## Architecture
+- **Backend**: Node.js + Express, built-in `node:sqlite` (zero native deps, one file DB).
+- **Auth**: scrypt password hashing, httpOnly session cookies stored in DB, rate-limited login,
+  password set/reset via emailed one-time tokens.
+- **Tenancy**: every row carries `institution_id`; every query is scoped by the session.
+- **Roles**: `superadmin` (platform owner) · `admin` (institution archive director) ·
+  `supervisor` · `approver` · `correspondent` (scoped to one unit) · `viewer`.
+- **Email**: nodemailer (SMTP from `.env`); without SMTP, emails are logged + kept in an outbox table.
+  Templates in `server/emails/templates.js` (content to be finalised by the owner).
+- **Weekly digest**: node-cron, Sunday 08:00 Africa/Algiers → email + desktop push (Web Push/VAPID) + in-app.
+- **Frontend**: the existing design (Tailwind CDN + Font Awesome + Cairo/Inter), split into
+  modules, all text via a full AR/FR/EN dictionary, data via JSON API. PDF via html2canvas (native text rendering) + jsPDF.
+
+## Task list
+1. [x] Scaffold project, package.json, .env.example
+2. [x] DB schema + migrations + seed (superadmin + optional demo institution)
+3. [x] Auth: login/logout/me, set-password & forgot-password tokens, sessions, roles
+4. [x] Activation request flow: landing form → DB → email to requester (CCP/cheque instructions) + notify platform admin
+5. [x] Super-admin console: requests, mark paid, create institution + admin (invite email), extend subscription, email outbox
+6. [x] Institution API: units (CRUD + **delete**), structure history, TGDA rules (CRUD, new fields), rule log, cards (CRUD), workflow approve, audit log, search, reports, users, subscription, notifications
+7. [x] Read-only enforcement server-side when subscription expired
+8. [x] Weekly digest (email + Web Push + in-app) + "send now" button
+9. [x] Frontend shell: real logo from logo.png, navbar (search only after login), 3 languages
+10. [x] Landing: login + activation request tabs, Kiosque card with offers inline
+11. [x] Dashboard: remove pressure indicator, remove "معالجة في سير العمل" buttons, bell dropdown = near-end/due/overdue alerts
+12. [x] Structure page: delete unit; logs kept below
+13. [x] TGDA table in the official two-row-header format (table.jpg)
+14. [x] Reports: CSV + PDF export
+15. [x] Remove Cartographie page; Kiosque as its own page (removed from Settings)
+16. [x] Settings: institution info, users & roles management, language, notification preferences
+17. [x] End-to-end test of every flow; README
+
+## Round 2 (after owner review)
+18. [x] Trilingual audit: all UI keys exist in AR/FR/EN; added specific error messages, translated tab title, console email statuses, platform-admin email in the admin's language
+19. [x] Dark / light / system theme (header toggle + Settings); prints and PDF exports always use the light official layout
+20. [x] Requirements from the design documents that were missing:
+    - search also covers legal references and glossary terms
+    - glossary: «الوحدة الأرشيفية» and «الهيكل التنظيمي»
+    - unit merge (دمج), recorded in the structure history
+    - in-app renewal reminder (≤ 60 days before expiry) for the institution admin
+    - operations report (audit log export, CSV)
+21. [ ] Open decisions for the owner: optional AI assistance (doc: «ممكن / يمكن دمج»); Excel template import of TGDA (doc 1 allows, doc 2 forbids)

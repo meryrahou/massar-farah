@@ -1,0 +1,149 @@
+'use strict';
+const express = require('express');
+const rateLimit = require('express-rate-limit');
+const { get, run, all } = require('../db');
+const A = require('../auth');
+const { bad, str, email, oneOf, wrap, lang, HttpError } = require('../util');
+const { sendMail } = require('../mailer');
+const tpl = require('../emails/templates');
+const { subscriptionOf } = require('../services');
+const push = require('../push');
+
+const router = express.Router();
+
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'too_many_attempts' } });
+const formLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { error: 'too_many_attempts' } });
+
+const ORG_TYPES = ['central_admin', 'local_authority', 'public_institution', 'private_company', 'multinational'];
+
+router.get('/config', (_req, res) => {
+  const p = tpl.PAY();
+  res.json({
+    prices: { '1y': p.price1y, '2y': p.price2y },
+    payment: { ccpAccount: p.ccpAccount, ccpHolder: p.ccpHolder, chequePayee: p.chequePayee, confirmEmail: p.confirmEmail },
+    demo: process.env.DEMO_ENABLED === 'true',
+    vapidPublicKey: push.publicKey(),
+  });
+});
+
+// ---------- session ----------
+function mePayload(user) {
+  if (!user) return null;
+  const out = { user: { ...user }, perms: Object.keys(A.PERMS).filter(p => A.can(user, p)) };
+  if (user.institution_id) {
+    out.institution = get('SELECT * FROM institutions WHERE id = ?', user.institution_id);
+    out.subscription = subscriptionOf(user.institution_id);
+    if (user.unit_id) out.unit = get('SELECT id, code, name FROM org_units WHERE id = ?', user.unit_id);
+  }
+  return out;
+}
+
+router.get('/auth/me', (req, res) => res.json(mePayload(req.user)));
+
+router.post('/auth/login', authLimiter, wrap((req, res) => {
+  const em = String(req.body.email || '').trim().toLowerCase();
+  const pw = String(req.body.password || '');
+  const user = get('SELECT * FROM users WHERE email = ?', em);
+  if (!user || !user.active || !A.verifyPassword(pw, user.password_hash)) throw new HttpError(401, 'invalid_credentials');
+  A.createSession(res, user.id);
+  if (user.institution_id) {
+    run('INSERT INTO audit_log(institution_id, user_id, user_name, category, action) VALUES (?,?,?,?,?)',
+      user.institution_id, user.id, user.name, 'auth', JSON.stringify({ k: 'auth.login' }));
+  }
+  delete user.password_hash;
+  res.json(mePayload(user));
+}));
+
+router.post('/auth/demo', authLimiter, wrap((req, res) => {
+  if (process.env.DEMO_ENABLED !== 'true') throw new HttpError(404, 'not_found');
+  const user = get("SELECT * FROM users WHERE email = ?", process.env.DEMO_EMAIL || 'demo@massar.dz');
+  if (!user) throw new HttpError(404, 'not_found');
+  A.createSession(res, user.id);
+  delete user.password_hash;
+  res.json(mePayload(user));
+}));
+
+router.put('/auth/lang', (req, res) => {
+  if (!req.user) return res.status(401).json({ error: 'unauthorized' });
+  run('UPDATE users SET lang = ? WHERE id = ?', lang(req.body?.lang), req.user.id);
+  res.json({ ok: true });
+});
+
+router.post('/auth/logout', (req, res) => {
+  A.destroySession(req, res);
+  res.json({ ok: true });
+});
+
+router.post('/auth/forgot', authLimiter, wrap(async (req, res) => {
+  const em = String(req.body.email || '').trim().toLowerCase();
+  const user = get('SELECT * FROM users WHERE email = ? AND active = 1', em);
+  if (user) {
+    const token = A.createAuthToken(user.id, 'reset_password', 2);
+    const link = `${tpl.APP_URL()}/#/set-password/${token}`;
+    await sendMail({ to: user.email, ...tpl.passwordReset({ lang: lang(req.body.lang || user.lang), name: user.name, link }) });
+  }
+  res.json({ ok: true }); // never reveal whether the account exists
+}));
+
+router.get('/auth/token/:token', (req, res) => {
+  const t = A.peekAuthToken(req.params.token);
+  if (!t) return res.status(404).json({ error: 'invalid_token' });
+  const u = get('SELECT name, email FROM users WHERE id = ?', t.user_id);
+  res.json({ purpose: t.purpose, name: u.name, email: u.email });
+});
+
+router.post('/auth/set-password', authLimiter, wrap((req, res) => {
+  const pw = String(req.body.password || '');
+  if (!A.validatePassword(pw)) throw bad('weak_password');
+  const t = A.consumeAuthToken(req.body.token);
+  if (!t) throw new HttpError(404, 'invalid_token');
+  run('UPDATE users SET password_hash = ? WHERE id = ?', A.hashPassword(pw), t.user_id);
+  run('DELETE FROM sessions WHERE user_id = ?', t.user_id);
+  const user = get('SELECT * FROM users WHERE id = ?', t.user_id);
+  A.createSession(res, user.id);
+  delete user.password_hash;
+  res.json(mePayload(user));
+}));
+
+// ---------- institution activation request (landing page form) ----------
+function nextRef() {
+  const year = new Date().getFullYear();
+  const n = get("SELECT COUNT(*) AS n FROM activation_requests WHERE ref LIKE ?", `REQ-${year}-%`).n + 1;
+  return `REQ-${year}-${String(n).padStart(4, '0')}`;
+}
+
+async function createRequest({ kind, orgName, orgType, plan, contactName, emailAddr, phone, message, lng, institutionId = null }) {
+  const ref = nextRef();
+  run(`INSERT INTO activation_requests(ref, kind, org_name, org_type, plan, contact_name, email, phone, message, lang, institution_id)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`, ref, kind, orgName, orgType, plan, contactName, emailAddr, phone, message, lng, institutionId);
+
+  await sendMail({ to: emailAddr, ...tpl.activationRequestReceived({ lang: lng, ref, orgName, plan, contactName }) });
+
+  // each platform admin gets it in their own interface language
+  const admins = new Map(all("SELECT email, lang FROM users WHERE role = 'superadmin' AND active = 1").map(r => [r.email.toLowerCase(), r.lang]));
+  const extra = (process.env.PLATFORM_ADMIN_EMAIL || '').toLowerCase();
+  if (extra && !admins.has(extra)) admins.set(extra, process.env.PLATFORM_ADMIN_LANG || 'fr');
+  for (const [to, l] of admins) {
+    await sendMail({ to, ...tpl.adminNewRequest({ lang: lang(l), ref, kind, orgName, orgType, plan, email: emailAddr, phone, contactName, message }) });
+  }
+  return ref;
+}
+
+router.post('/requests', formLimiter, wrap(async (req, res) => {
+  const b = req.body || {};
+  if (b.website) return res.json({ ok: true, ref: 'REQ' }); // honeypot
+  const ref = await createRequest({
+    kind: 'new',
+    orgName: str(b.org_name, { max: 200, required: true, field: 'org_name' }),
+    orgType: oneOf(b.org_type, ORG_TYPES, 'org_type'),
+    plan: oneOf(b.plan, ['1y', '2y'], 'plan'),
+    contactName: str(b.contact_name, { max: 120, field: 'contact_name' }),
+    emailAddr: email(b.email),
+    phone: str(b.phone, { max: 40, field: 'phone' }),
+    message: str(b.message, { max: 1000, field: 'message' }),
+    lng: lang(b.lang),
+  });
+  res.json({ ok: true, ref });
+}));
+
+module.exports = { router, createRequest, mePayload, ORG_TYPES };

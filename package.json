@@ -1,0 +1,26 @@
+{
+  "name": "massar",
+  "version": "1.0.0",
+  "description": "MASSAR — gouvernance des Tableaux de Gestion des Documents d'Activité (TGDA)",
+  "main": "server/index.js",
+  "type": "commonjs",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "seed:demo": "node server/seed.js --demo",
+    "digest:now": "node server/digest.js --run-now"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^18.0.10",
+    "express": "^4.22.3",
+    "express-rate-limit": "^8.7.5",
+    "node-cron": "^4.6.0",
+    "nodemailer": "^10.6.2",
+    "web-push": "^4.0.0"
+  }
+}
