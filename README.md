@@ -90,8 +90,12 @@ invoice attached as a PDF. It can also be downloaded from **Console → Requests
 
 ## Email
 
-Set `SMTP_*` in `.env`. Without SMTP (development), nothing is sent: messages are logged and kept in
-**Console → Sent emails**, where they can be previewed.
+Three modes, chosen automatically:
+- **Brevo** (`BREVO_API_KEY`, free 300 emails/day) — use this on Render's free plan, which blocks SMTP.
+  In Brevo: add and verify the sender address, then create an API key. `MAIL_FROM` must be that sender.
+- **SMTP** (`SMTP_*`) — your own mail server or a Gmail app password; works on your computer or paid hosting.
+- **Neither** — nothing is sent; messages are kept in **Console → Sent emails** and printed in the log.
+Every email (sent, kept or failed, with the reason) is listed in **Console → Sent emails**.
 
 ## Weekly summary & desktop notifications
 

@@ -36,4 +36,11 @@ services:
       # --- weekly summary trigger (copy this value into the GitHub secret CRON_SECRET) ---
       - key: CRON_SECRET
         generateValue: true
-      # Add later in the Render dashboard (Environment): SMTP_*, MAIL_FROM, PAYMENT_*, PRICE_*, INVOICE_*
+      # --- email: Render's free plan blocks SMTP, so emails go through Brevo's API ---
+      - key: MAIL_FROM                # e.g. MASSAR <you@gmail.com> — the sender verified in Brevo
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: PAYMENT_CONFIRM_EMAIL    # where payment proofs are sent
+        sync: false
+      # Optional, in the Render dashboard (Environment): PAYMENT_CCP_*, PAYMENT_CHEQUE_PAYEE, PRICE_*, INVOICE_*
