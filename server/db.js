@@ -1,13 +1,38 @@
 'use strict';
 const path = require('node:path');
 const fs = require('node:fs');
-const { DatabaseSync } = require('node:sqlite');
 
-const DB_PATH = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'massar.db');
+/*
+ * Two storage engines, same SQL and same synchronous API:
+ *  - default: a local SQLite file (Node's built-in node:sqlite) — your computer, Codespaces;
+ *  - cloud:   when TURSO_DATABASE_URL is set (e.g. on Render's free plan, whose disk is wiped on
+ *             every restart), the data lives in Turso. A local copy (embedded replica) is pulled
+ *             at start-up; every write goes straight to Turso, and this server sees it immediately.
+ *  DB_DRIVER=libsql forces the libsql engine on a plain local file (used to test that engine).
+ */
+const TURSO_URL = process.env.TURSO_DATABASE_URL || '';
+const DRIVER = TURSO_URL ? 'turso' : process.env.DB_DRIVER === 'libsql' ? 'libsql' : 'node';
+const DB_PATH = process.env.DB_PATH || path.join(__dirname, '..', 'data', DRIVER === 'turso' ? 'massar-replica.db' : 'massar.db');
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
-const db = new DatabaseSync(DB_PATH);
-db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+let db;
+if (DRIVER === 'node') {
+  const { DatabaseSync } = require('node:sqlite');
+  db = new DatabaseSync(DB_PATH);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+} else {
+  const Database = require('libsql');
+  if (DRIVER === 'turso') {
+    // the replica is disposable: start from a clean copy so it always matches Turso exactly
+    for (const f of [DB_PATH, `${DB_PATH}-wal`, `${DB_PATH}-shm`, `${DB_PATH}-info`, `${DB_PATH}-client_wal_index`]) fs.rmSync(f, { force: true });
+    db = new Database(DB_PATH, { syncUrl: TURSO_URL, authToken: process.env.TURSO_AUTH_TOKEN || undefined });
+    db.sync();
+    console.log('[db] cloud database (Turso) — local replica synced');
+  } else {
+    db = new Database(DB_PATH);
+  }
+  db.exec('PRAGMA foreign_keys = ON;');
+}
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (
@@ -239,9 +264,14 @@ BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;
 `);
 
 // ---------- small helpers ----------
-const all = (sql, ...p) => db.prepare(sql).all(...p);
-const get = (sql, ...p) => db.prepare(sql).get(...p);
-const run = (sql, ...p) => db.prepare(sql).run(...p);
+// libsql adds a `_metadata` field to rows; strip it so both engines return identical rows.
+const clean = r => { if (r && typeof r === 'object' && '_metadata' in r) delete r._metadata; return r; };
+const all = (sql, ...p) => db.prepare(sql).all(...p).map(clean);
+const get = (sql, ...p) => clean(db.prepare(sql).get(...p));
+const run = (sql, ...p) => {
+  const r = db.prepare(sql).run(...p);
+  return { changes: Number(r.changes), lastInsertRowid: Number(r.lastInsertRowid) };
+};
 
 function tx(fn) {
   db.exec('BEGIN');
@@ -263,4 +293,4 @@ function setSetting(key, value) {
   run('INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, value);
 }
 
-module.exports = { db, all, get, run, tx, getSetting, setSetting, DB_PATH };
+module.exports = { db, all, get, run, tx, getSetting, setSetting, DB_PATH, DRIVER };

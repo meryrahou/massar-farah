@@ -1,5 +1,7 @@
 'use strict';
 require('dotenv').config();
+// On Render, the public address is provided automatically; use it for links in emails.
+if (!process.env.APP_URL && process.env.RENDER_EXTERNAL_URL) process.env.APP_URL = process.env.RENDER_EXTERNAL_URL;
 const path = require('node:path');
 const express = require('express');
 const cookieParser = require('cookie-parser');
@@ -45,6 +47,17 @@ app.use('/api', (req, res, next) => {
   try { host = new URL(origin).host; } catch (_) { /* malformed */ }
   if (!allowed.has(host)) return res.status(403).json({ error: 'bad_origin' });
   next();
+});
+
+// External scheduler (e.g. GitHub Actions) — sends the weekly summary once per week.
+// Protected by CRON_SECRET; disabled when no secret is configured.
+app.post('/api/cron/digest', async (req, res) => {
+  const secret = process.env.CRON_SECRET || '';
+  const given = (req.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const ok = secret.length >= 16 && given.length === secret.length &&
+    require('node:crypto').timingSafeEqual(Buffer.from(given), Buffer.from(secret));
+  if (!ok) return res.status(403).json({ error: 'forbidden' });
+  try { res.json(await digest.runScheduledDigest()); } catch (e) { console.error('[cron]', e); res.status(500).json({ error: 'server_error' }); }
 });
 
 app.use('/api', require('./routes/public').router);

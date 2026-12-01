@@ -1,0 +1,39 @@
+# Render Blueprint — MASSAR on Render's free plan, data stored in Turso (free).
+# Render → New → Blueprint → pick this repository. You'll be asked for the values marked "sync: false".
+services:
+  - type: web
+    name: massar
+    runtime: node
+    plan: free
+    region: frankfurt                 # closest Render region to Algeria
+    buildCommand: npm ci --no-audit --no-fund
+    startCommand: node server/index.js
+    healthCheckPath: /api/config
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "true"
+      # --- database (Turso) ---
+      - key: TURSO_DATABASE_URL       # libsql://<db-name>-<org>.turso.io
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      # --- platform admin ---
+      - key: SUPERADMIN_EMAIL
+        sync: false
+      - key: SUPERADMIN_PASSWORD      # at least 10 characters, letters and digits
+        sync: false
+      - key: PLATFORM_ADMIN_EMAIL     # receives "new request" emails
+        sync: false
+      # --- demo workspace ---
+      - key: DEMO_ENABLED
+        value: "true"
+      - key: DEMO_PASSWORD
+        sync: false
+      # --- weekly summary trigger (copy this value into the GitHub secret CRON_SECRET) ---
+      - key: CRON_SECRET
+        generateValue: true
+      # Add later in the Render dashboard (Environment): SMTP_*, MAIL_FROM, PAYMENT_*, PRICE_*, INVOICE_*

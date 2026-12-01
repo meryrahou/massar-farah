@@ -3,7 +3,7 @@ if (require.main === module) require('dotenv').config();
 // Weekly "what needs your attention" digest — email + desktop push + in-app.
 // Default schedule: every Sunday 08:00 Africa/Algiers (DIGEST_CRON to override).
 const cron = require('node-cron');
-const { all } = require('./db');
+const { all, getSetting, setSetting } = require('./db');
 const { alertsFor, subscriptionOf, notify } = require('./services');
 const { sendMail } = require('./mailer');
 const push = require('./push');
@@ -66,14 +66,39 @@ async function runDigest({ institutionId = null, userId = null } = {}) {
   return users;
 }
 
+/** ISO week id like "2026-W48" (Africa/Algiers is UTC+1; a Sunday-morning run stays in the same week). */
+function weekId(d = new Date()) {
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y = t.getUTCFullYear();
+  const w = Math.ceil(((t - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7);
+  return `${y}-W${String(w).padStart(2, '0')}`;
+}
+
+/**
+ * The automatic Sunday run. Called by the in-process timer and, on hosts that sleep (Render free),
+ * by an external scheduler — whichever comes first sends it; the other one is skipped.
+ */
+async function runScheduledDigest() {
+  const week = weekId();
+  if (getSetting('digest_last_week') === week) {
+    console.log(`[digest] already sent for ${week}, skipped`);
+    return { skipped: true, week };
+  }
+  setSetting('digest_last_week', week);
+  const users = await runDigest();
+  return { skipped: false, week, users };
+}
+
 function schedule() {
   const expr = process.env.DIGEST_CRON || '0 8 * * 0';
   const tz = process.env.DIGEST_TZ || 'Africa/Algiers';
-  cron.schedule(expr, () => runDigest().catch(e => console.error('[digest]', e)), { timezone: tz });
+  cron.schedule(expr, () => runScheduledDigest().catch(e => console.error('[digest]', e)), { timezone: tz });
   console.log(`[digest] scheduled "${expr}" (${tz})`);
 }
 
-module.exports = { runDigest, schedule };
+module.exports = { runDigest, runScheduledDigest, schedule, weekId };
 
 if (require.main === module && process.argv.includes('--run-now')) {
   require('./mailer').init();

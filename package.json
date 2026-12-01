@@ -23,6 +23,7 @@
     "dotenv": "^18.0.10",
     "express": "^4.22.3",
     "express-rate-limit": "^8.7.5",
+    "libsql": "^0.5.29",
     "node-cron": "^4.6.0",
     "nodemailer": "^10.6.2",
     "pdfkit": "^0.20.2",

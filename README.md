@@ -29,6 +29,22 @@ MASSAR starts and a public `https://….trycloudflare.com` link is printed: send
 any device. It works while that window stays open; each start gives a new link. No account needed —
 the Cloudflare tunnel tool is downloaded automatically the first time into `.tools/`.
 
+## Host it for free (Render + Turso)
+
+Render's free plan sleeps when idle and wipes its disk, so on Render the data lives in a free
+**Turso** database (`TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN`); locally nothing changes.
+
+1. **Turso** (turso.tech): create a database, copy its URL (`libsql://…`) and create a token.
+2. **Render** (render.com): **New → Blueprint** → this repository (uses `render.yaml`) → fill in the
+   Turso URL/token, admin email/password, demo password → **Apply**. The admin and the demo
+   institution are created on first start.
+3. **Sunday summary**: in GitHub → Settings → Secrets and variables → Actions, add `MASSAR_URL`
+   (your `https://….onrender.com`) and `CRON_SECRET` (copy it from Render → Environment).
+   `.github/workflows/weekly-summary.yml` then wakes the site and sends the summary every Sunday 08:00.
+4. Later, in Render → Environment: `SMTP_*`, `MAIL_FROM`, `PAYMENT_*`, `PRICE_*`, `INVOICE_*`.
+
+The first visit after a quiet period takes about a minute while Render wakes the service.
+
 ## Run it in the browser (GitHub Codespaces — nothing to install)
 
 1. On the GitHub repository page: **Code → Codespaces → Create codespace on main**.

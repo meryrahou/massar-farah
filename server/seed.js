@@ -6,6 +6,15 @@ const A = require('./auth');
 
 /** Ensure a platform super-admin exists. Runs on every boot; idempotent. */
 function bootstrap() {
+  ensureSuperadmin();
+  // Hosted without the launcher (e.g. Render): create the demo institution on first start.
+  if (process.env.DEMO_ENABLED === 'true' && process.env.DEMO_PASSWORD &&
+      !get('SELECT id FROM users WHERE email = ?', (process.env.DEMO_EMAIL || 'demo@massar.dz').toLowerCase())) {
+    seedDemo();
+  }
+}
+
+function ensureSuperadmin() {
   if (get("SELECT id FROM users WHERE role = 'superadmin'")) return;
   const email = (process.env.SUPERADMIN_EMAIL || 'admin@massar.dz').toLowerCase();
   const pw = process.env.SUPERADMIN_PASSWORD;

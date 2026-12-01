@@ -1,0 +1,27 @@
+# Wakes MASSAR (Render's free plan sleeps when idle) every Sunday and sends the weekly summary.
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   MASSAR_URL   e.g. https://massar.onrender.com
+#   CRON_SECRET  the CRON_SECRET value shown in Render → massar → Environment
+# Without them the job does nothing. The server sends at most one summary per week.
+name: Weekly summary
+on:
+  schedule:
+    - cron: "0 7 * * 0"   # Sunday 07:00 UTC = 08:00 Algiers
+  workflow_dispatch:
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake MASSAR and send the weekly summary
+        env:
+          MASSAR_URL: ${{ secrets.MASSAR_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$MASSAR_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Secrets MASSAR_URL / CRON_SECRET are not set — nothing to do."; exit 0
+          fi
+          for i in $(seq 1 12); do
+            if curl -fsS -m 30 "$MASSAR_URL/api/config" > /dev/null; then echo "MASSAR is awake."; break; fi
+            echo "Waiting for MASSAR to wake up ($i/12)…"; sleep 15
+          done
+          curl -fsS -m 120 -X POST -H "Authorization: Bearer $CRON_SECRET" "$MASSAR_URL/api/cron/digest"
