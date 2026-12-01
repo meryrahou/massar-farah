@@ -1,0 +1,13 @@
+{
+  "name": "MASSAR",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "postCreateCommand": "npm install --no-audit --no-fund",
+  "postAttachCommand": "npm run launch -- --no-open",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "MASSAR", "onAutoForward": "openBrowser" }
+  },
+  "customizations": {
+    "codespaces": { "openFiles": ["README.md"] }
+  }
+}

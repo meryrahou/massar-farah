@@ -37,7 +37,13 @@ app.use(auth.loadUser);
 app.use('/api', (req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   const origin = req.get('origin');
-  if (origin && new URL(origin).host !== req.get('host')) return res.status(403).json({ error: 'bad_origin' });
+  if (!origin) return next();
+  // Hosts this server is reachable under: direct, behind a proxy (Codespaces, tunnel, nginx), or APP_URL.
+  // A cross-site page cannot set X-Forwarded-Host on a victim's request, so accepting it keeps CSRF protection.
+  const allowed = new Set([req.get('host'), req.get('x-forwarded-host'), process.env.APP_URL && new URL(process.env.APP_URL).host].filter(Boolean));
+  let host = '';
+  try { host = new URL(origin).host; } catch (_) { /* malformed */ }
+  if (!allowed.has(host)) return res.status(403).json({ error: 'bad_origin' });
   next();
 });
 

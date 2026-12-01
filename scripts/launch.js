@@ -74,7 +74,9 @@ while (!(await portFree(PORT))) PORT++;
 if (PORT !== wanted) step(`Port ${wanted} is already used by another program — using ${PORT} instead.`);
 const URL_ = `http://localhost:${PORT}`;
 const childEnv = { ...process.env, PORT: String(PORT), DOTENV_CONFIG_QUIET: 'true' };
-if (!process.env.APP_URL || /localhost|127\.0\.0\.1/.test(process.env.APP_URL)) childEnv.APP_URL = URL_;
+const inCodespace = process.env.CODESPACE_NAME && process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN;
+const PUBLIC_URL = inCodespace ? `https://${process.env.CODESPACE_NAME}-${PORT}.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}` : URL_;
+if (!process.env.APP_URL || /localhost|127\.0\.0\.1/.test(process.env.APP_URL)) childEnv.APP_URL = PUBLIC_URL;
 
 step('Starting MASSAR…');
 const server = spawn(process.execPath, ['server/index.js'], { cwd: ROOT, env: childEnv, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -95,7 +97,8 @@ process.on('SIGTERM', stop);
   }
   if (!up) { server.kill(); fail('MASSAR did not start — see the messages above.'); }
   const line = '─'.repeat(58);
-  console.log(`\n${line}\n  ${c.bold('MASSAR is running →')} ${c.teal(URL_)}\n${line}`);
+  console.log(`\n${line}\n  ${c.bold('MASSAR is running →')} ${c.teal(PUBLIC_URL)}\n${line}`);
+  if (inCodespace) console.log(`  ${c.dim('Codespaces: open the "Ports" tab → MASSAR → globe icon. To share with others: right-click → Port Visibility → Public.')}`);
   console.log(`  Platform admin : ${c.bold(process.env.SUPERADMIN_EMAIL || 'admin@massar.dz')}  /  ${process.env.SUPERADMIN_PASSWORD || c.dim('(set-password link printed above)')}`);
   if (process.env.DEMO_ENABLED === 'true') console.log(`  Demo account   : ${c.bold(process.env.DEMO_EMAIL || 'demo@massar.dz')}  /  ${process.env.DEMO_PASSWORD}`);
   console.log(`  ${c.dim('Passwords are stored in .env  •  Ctrl+C to stop  •  "npm run launch -- --reset" for a fresh start')}\n${line}\n`);

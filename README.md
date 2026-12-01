@@ -22,6 +22,17 @@ Options: `npm run launch -- --reset` (wipe local data), `--no-open`, `--no-demo`
 
 Manual alternative: `npm install`, `cp .env.example .env` (edit it), `npm run seed:demo`, `npm start`.
 
+## Run it in the browser (GitHub Codespaces — nothing to install)
+
+1. On the GitHub repository page: **Code → Codespaces → Create codespace on main**.
+2. Wait 1–2 minutes: dependencies install and MASSAR starts by itself in the terminal, which prints the logins.
+3. Open the **Ports** tab → *MASSAR* (port 3000) → click the globe icon to open the app.
+4. To let someone else open it: right-click the port → **Port Visibility → Public**, and send them the link.
+
+Free GitHub accounts get about 60 hours of Codespaces per month (2-core machine). A codespace stops after
+~30 minutes of inactivity; reopen it from **Code → Codespaces** and MASSAR starts again with its data intact.
+Codespaces is for trying and demonstrating the platform, not for hosting it for real institutions.
+
 ## Accounts & roles
 
 | Role | Who | Can |
