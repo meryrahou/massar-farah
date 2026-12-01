@@ -47,6 +47,19 @@ router.get('/overview', (_req, res) => {
   });
 });
 
+router.get('/requests/:id/invoice', wrap(async (req, res) => {
+  const r = get('SELECT * FROM activation_requests WHERE id = ?', req.params.id);
+  if (!r) throw new HttpError(404, 'not_found');
+  await require('./public').sendProforma(res, r);
+}));
+
+// Restore the demo institution to its original sample data (same demo login)
+router.post('/demo/reset', wrap((_req, res) => {
+  if (process.env.DEMO_ENABLED !== 'true') throw new HttpError(404, 'not_found');
+  require('../seed').resetDemo();
+  res.json({ ok: true });
+}));
+
 // What needs the platform admin's attention (header bell)
 router.get('/notifications', (_req, res) => {
   const requests = all(`SELECT id, ref, kind, org_name, plan, status, created_at FROM activation_requests
@@ -61,7 +74,7 @@ router.get('/notifications', (_req, res) => {
 });
 
 router.get('/outbox', (_req, res) => {
-  res.json({ emails: all('SELECT id, to_addr, subject, status, error, created_at FROM email_outbox ORDER BY id DESC LIMIT 200') });
+  res.json({ emails: all('SELECT id, to_addr, subject, status, error, attachments, created_at FROM email_outbox ORDER BY id DESC LIMIT 200') });
 });
 router.get('/outbox/:id', (req, res) => {
   const m = get('SELECT * FROM email_outbox WHERE id = ?', req.params.id);

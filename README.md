@@ -22,6 +22,13 @@ Options: `npm run launch -- --reset` (wipe local data), `--no-open`, `--no-demo`
 
 Manual alternative: `npm install`, `cp .env.example .env` (edit it), `npm run seed:demo`, `npm start`.
 
+## Share a public link (free, from your computer)
+
+Double-click **`share.command`** (macOS) or **`share.bat`** (Windows), or run `npm run share`.
+MASSAR starts and a public `https://….trycloudflare.com` link is printed: send it to anyone, it opens on
+any device. It works while that window stays open; each start gives a new link. No account needed —
+the Cloudflare tunnel tool is downloaded automatically the first time into `.tools/`.
+
 ## Run it in the browser (GitHub Codespaces — nothing to install)
 
 1. On the GitHub repository page: **Code → Codespaces → Create codespace on main**.
@@ -58,6 +65,12 @@ Every row in the database carries `institution_id`; every query is scoped to the
    When a subscription ends, the workspace becomes **read-only** (enforced server-side).
 
 Email wording lives in **`server/emails/templates.js`** (AR/FR/EN). Payment details and prices come from `.env`.
+
+## Proforma invoice
+
+Every activation or renewal request email has a bilingual (Arabic + French, or Arabic + English) proforma
+invoice attached as a PDF. It can also be downloaded from **Console → Requests** and, for institutions, from
+**Le Kiosque**. Issuer details (address, RC, NIF, NIS, AI) and VAT come from `INVOICE_*` in `.env`.
 
 ## Email
 

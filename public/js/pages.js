@@ -851,7 +851,8 @@ async function renderKiosque() {
     <div class="bg-white rounded-2xl border border-massar-border p-5 shadow-xs">
       <h2 class="text-base font-extrabold text-massar-navy mb-3 flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left text-massar-teal"></i>${esc(t('kqHistory'))}</h2>
       <div class="space-y-2 text-xs">
-        ${requests.map(r => `<div class="p-3 rounded-xl bg-amber-50/60 border border-amber-200/70 flex flex-wrap justify-between gap-2"><span><strong class="font-latin">${esc(r.ref)}</strong> — ${esc(t('plan_' + r.plan))}</span><span class="font-bold">${esc(t('rs_' + r.status))} • ${fmtDate(r.created_at)}</span></div>`).join('')}
+        ${requests.map(r => `<div class="p-3 rounded-xl bg-amber-50/60 border border-amber-200/70 flex flex-wrap justify-between gap-2"><span><strong class="font-latin">${esc(r.ref)}</strong> — ${esc(t('plan_' + r.plan))}</span><span class="font-bold flex items-center gap-2">${esc(t('rs_' + r.status))} • ${fmtDate(r.created_at)}
+          <a href="/api/app/subscription/invoice/${encodeURIComponent(r.ref)}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded-lg border border-slate-200 hover:border-massar-teal text-massar-navy"><i class="fa-regular fa-file-pdf text-rose-600"></i> ${esc(t('proforma'))}</a></span></div>`).join('')}
         ${history.map(h => `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap justify-between gap-2"><span><strong>${esc(t('plan_' + h.plan))}</strong> — <span class="font-latin" dir="ltr">${esc(h.start_date)} ➔ ${esc(h.end_date)}</span></span><span class="font-latin text-slate-500">${esc(h.invoice_ref || '')} • ${fmtMoney(h.amount)}</span></div>`).join('')}
         ${!requests.length && !history.length ? `<div class="text-slate-500">${esc(t('noData'))}</div>` : ''}
       </div>

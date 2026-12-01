@@ -81,7 +81,7 @@ ${box(`<strong>الباقة المطلوبة:</strong> ${planLabel}<br><strong>�
 <li><strong>تحويل إلى الحساب البريدي الجاري (CCP):</strong> رقم الحساب <strong dir="ltr">${esc(p.ccpAccount)}</strong> — باسم <strong>${esc(p.ccpHolder)}</strong>.</li>
 <li><strong>صك (Chèque)</strong> باسم <strong>${esc(p.chequePayee)}</strong>.</li>
 </ol>
-<p>يرجى ذكر المرجع <strong>${ref}</strong> في وصل الدفع.</p>
+<p>يرجى ذكر المرجع <strong>${ref}</strong> في وصل الدفع. تجدون <strong>الفاتورة الشكلية</strong> مرفقة بهذه الرسالة (PDF).</p>
 ${box(`بعد التسديد، أرسلوا <strong>نسخة من وصل الدفع / الصك</strong> عبر البريد الإلكتروني إلى: <strong dir="ltr">${esc(p.confirmEmail)}</strong> مع ذكر المرجع <strong>${ref}</strong>. سيقوم المشرف بإنشاء حساب المؤسسة وستصلكم رسالة لتعيين كلمة المرور.`)}
 <p>مع خالص التحيات،<br>فريق منصة مسار</p>`,
     },
@@ -97,7 +97,7 @@ ${box(`<strong>Formule :</strong> ${planLabel}<br><strong>Montant dû :</strong>
 <li><strong>Virement CCP :</strong> compte <strong>${esc(p.ccpAccount)}</strong> — titulaire <strong>${esc(p.ccpHolder)}</strong>.</li>
 <li><strong>Chèque</strong> à l’ordre de <strong>${esc(p.chequePayee)}</strong>.</li>
 </ol>
-<p>Merci d’indiquer la référence <strong>${ref}</strong> sur le justificatif.</p>
+<p>Merci d’indiquer la référence <strong>${ref}</strong> sur le justificatif. Vous trouverez la <strong>facture proforma</strong> en pièce jointe (PDF).</p>
 ${box(`Après paiement, envoyez <strong>une copie du reçu / chèque</strong> par e-mail à <strong>${esc(p.confirmEmail)}</strong> en rappelant la référence <strong>${ref}</strong>. L’administrateur créera alors le compte de votre institution et vous recevrez un lien pour définir votre mot de passe.`)}
 <p>Cordialement,<br>L’équipe MASSAR</p>`,
     },
@@ -113,7 +113,7 @@ ${box(`<strong>Plan:</strong> ${planLabel}<br><strong>Amount due:</strong> ${amo
 <li><strong>CCP transfer:</strong> account <strong>${esc(p.ccpAccount)}</strong> — holder <strong>${esc(p.ccpHolder)}</strong>.</li>
 <li><strong>Cheque</strong> payable to <strong>${esc(p.chequePayee)}</strong>.</li>
 </ol>
-<p>Please quote reference <strong>${ref}</strong> on the payment.</p>
+<p>Please quote reference <strong>${ref}</strong> on the payment. The <strong>proforma invoice</strong> is attached (PDF).</p>
 ${box(`After paying, email <strong>a copy of the receipt / cheque</strong> to <strong>${esc(p.confirmEmail)}</strong> quoting <strong>${ref}</strong>. The administrator will then create your institution’s account and you will receive a link to set your password.`)}
 <p>Kind regards,<br>The MASSAR team</p>`,
     },

@@ -23,12 +23,13 @@ function init() {
   console.log(`[mailer] mode=${mode}`);
 }
 
-async function sendMail({ to, subject, html, text }) {
+async function sendMail({ to, subject, html, text, attachments }) {
   if (!transport) init();
   const from = process.env.MAIL_FROM || 'MASSAR <no-reply@massar.dz>';
   try {
-    await transport.sendMail({ from, to, subject, html, text });
-    run('INSERT INTO email_outbox(to_addr, subject, html, status) VALUES (?,?,?,?)', to, subject, html, mode === 'smtp' ? 'sent' : 'logged');
+    await transport.sendMail({ from, to, subject, html, text, attachments });
+    run('INSERT INTO email_outbox(to_addr, subject, html, status, attachments) VALUES (?,?,?,?,?)', to, subject, html, mode === 'smtp' ? 'sent' : 'logged',
+      attachments?.length ? attachments.map(a => a.filename).join(', ') : null);
     if (mode === 'log') console.log(`[mailer] (not sent — no SMTP) to=${to} subject="${subject}"`);
     return true;
   } catch (err) {

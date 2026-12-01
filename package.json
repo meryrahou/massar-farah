@@ -10,18 +10,22 @@
   },
   "scripts": {
     "launch": "node scripts/launch.js",
+    "share": "node scripts/launch.js --share",
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "seed:demo": "node server/seed.js --demo",
     "digest:now": "node server/digest.js --run-now"
   },
   "dependencies": {
+    "arabic-persian-reshaper": "^1.0.1",
+    "bidi-js": "^1.1.0",
     "cookie-parser": "^1.4.7",
     "dotenv": "^18.0.10",
     "express": "^4.22.3",
     "express-rate-limit": "^8.7.5",
     "node-cron": "^4.6.0",
     "nodemailer": "^10.6.2",
+    "pdfkit": "^0.20.2",
     "web-push": "^4.0.0"
   }
 }

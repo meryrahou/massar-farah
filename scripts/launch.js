@@ -7,6 +7,7 @@
  *   npm run launch -- --reset     wipe the local database first (fresh start)
  *   npm run launch -- --no-open   don't open the browser
  *   npm run launch -- --no-demo   don't create the demo institution
+ *   npm run launch -- --share     also create a public https link (Cloudflare quick tunnel, free, no account)
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -60,12 +61,59 @@ if (firstRun && process.env.DEMO_ENABLED === 'true' && !args.has('--no-demo')) {
   if (r.status !== 0) fail('Could not create demo data.');
 }
 
+// ---- public link (Cloudflare quick tunnel): downloads the official cloudflared binary once into .tools/
+const TOOLS = path.join(ROOT, '.tools');
+async function cloudflaredPath() {
+  const exe = path.join(TOOLS, isWin ? 'cloudflared.exe' : 'cloudflared');
+  if (fs.existsSync(exe)) return exe;
+  const arch = process.arch === 'arm64' ? 'arm64' : 'amd64';
+  const base = 'https://github.com/cloudflare/cloudflared/releases/latest/download/';
+  const file = process.platform === 'darwin' ? `cloudflared-darwin-${arch}.tgz` : isWin ? 'cloudflared-windows-amd64.exe' : `cloudflared-linux-${arch}`;
+  step('Downloading Cloudflare tunnel tool (first time only)…');
+  fs.mkdirSync(TOOLS, { recursive: true });
+  const res = await fetch(base + file);
+  if (!res.ok) fail(`Could not download cloudflared (${res.status}).`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (file.endsWith('.tgz')) {
+    const tgz = path.join(TOOLS, file);
+    fs.writeFileSync(tgz, buf);
+    const r = spawnSync('tar', ['-xzf', tgz, '-C', TOOLS]);
+    fs.rmSync(tgz, { force: true });
+    if (r.status !== 0) fail('Could not unpack cloudflared.');
+  } else {
+    fs.writeFileSync(exe, buf);
+  }
+  if (!isWin) fs.chmodSync(exe, 0o755);
+  return exe;
+}
+
+/** Start a quick tunnel to the local port; resolves with its https URL. */
+async function startTunnel(port) {
+  const exe = await cloudflaredPath();
+  step('Opening the public link…');
+  const proc = spawn(exe, ['tunnel', '--no-autoupdate', '--url', `http://localhost:${port}`], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const url = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), 45000);
+    const scan = d => {
+      const m = d.toString().match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
+      if (m) { clearTimeout(timer); resolve(m[0]); }
+    };
+    proc.stdout.on('data', scan);
+    proc.stderr.on('data', scan);
+    proc.on('exit', code => { clearTimeout(timer); reject(new Error(`cloudflared exited (${code})`)); });
+  }).catch(e => { proc.kill(); fail(`Could not open the public link: ${e.message}. Check your internet connection and try again.`); });
+  return { url, proc };
+}
+
 // 5) find a free port (another app may already use 3000), start, wait until MASSAR answers, open browser
 const net = require('node:net');
-const portFree = port => new Promise(res => {
+// A port counts as free only if it is free on IPv4 loopback AND on all interfaces: some programs
+// (e.g. VS Code) hold 127.0.0.1 only, others hold only the dual-stack address.
+const bindable = (port, host) => new Promise(res => {
   const srv = net.createServer().once('error', () => res(false)).once('listening', () => srv.close(() => res(true)));
-  srv.listen(port); // same address the server uses (all interfaces), so IPv4- and IPv6-only listeners are both detected
+  srv.listen(port, host);
 });
+const portFree = async port => (await bindable(port, '127.0.0.1')) && (await bindable(port));
 
 (async () => {
 const wanted = Number(process.env.PORT || 3000);
@@ -75,8 +123,11 @@ if (PORT !== wanted) step(`Port ${wanted} is already used by another program —
 const URL_ = `http://localhost:${PORT}`;
 const childEnv = { ...process.env, PORT: String(PORT), DOTENV_CONFIG_QUIET: 'true' };
 const inCodespace = process.env.CODESPACE_NAME && process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN;
-const PUBLIC_URL = inCodespace ? `https://${process.env.CODESPACE_NAME}-${PORT}.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}` : URL_;
-if (!process.env.APP_URL || /localhost|127\.0\.0\.1/.test(process.env.APP_URL)) childEnv.APP_URL = PUBLIC_URL;
+const tunnel = args.has('--share') && !inCodespace ? await startTunnel(PORT) : null;
+const PUBLIC_URL = tunnel ? tunnel.url
+  : inCodespace ? `https://${process.env.CODESPACE_NAME}-${PORT}.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}` : URL_;
+if (tunnel || !process.env.APP_URL || /localhost|127\.0\.0\.1/.test(process.env.APP_URL)) childEnv.APP_URL = PUBLIC_URL;
+if (tunnel) childEnv.TRUST_PROXY = 'true';
 
 step('Starting MASSAR…');
 const server = spawn(process.execPath, ['server/index.js'], { cwd: ROOT, env: childEnv, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -86,7 +137,8 @@ server.stdout.on('data', d => {
   text.split('\n').filter(l => l && !/injected env|^\[(mailer|push|digest|massar)\]/.test(l)).forEach(l => console.log(c.dim(l)));
 });
 server.on('exit', code => { if (code) fail(`Server stopped (code ${code}). If port ${PORT} is busy, change PORT in .env.`); process.exit(0); });
-const stop = () => { server.kill('SIGINT'); setTimeout(() => process.exit(0), 500); };
+const stop = () => { server.kill('SIGINT'); if (tunnel) tunnel.proc.kill(); setTimeout(() => process.exit(0), 500); };
+if (tunnel) tunnel.proc.on('exit', () => { console.error(c.red('✖ The public link closed. Run again to get a new link.')); });
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
 
@@ -95,9 +147,10 @@ process.on('SIGTERM', stop);
     try { up = 'prices' in (await (await fetch(`${URL_}/api/config`)).json()); } catch (_) { /* not up yet */ }
     if (!up) await new Promise(r => setTimeout(r, 250));
   }
-  if (!up) { server.kill(); fail('MASSAR did not start — see the messages above.'); }
+  if (!up) { server.kill(); if (tunnel) tunnel.proc.kill(); fail('MASSAR did not start — see the messages above.'); }
   const line = '─'.repeat(58);
   console.log(`\n${line}\n  ${c.bold('MASSAR is running →')} ${c.teal(PUBLIC_URL)}\n${line}`);
+  if (tunnel) console.log(`  ${c.bold('Send this link')} — it works on any device while this window stays open.\n  ${c.dim('A new link is created each time you start sharing.')}`);
   if (inCodespace) console.log(`  ${c.dim('Codespaces: open the "Ports" tab → MASSAR → globe icon. To share with others: right-click → Port Visibility → Public.')}`);
   console.log(`  Platform admin : ${c.bold(process.env.SUPERADMIN_EMAIL || 'admin@massar.dz')}  /  ${process.env.SUPERADMIN_PASSWORD || c.dim('(set-password link printed above)')}`);
   if (process.env.DEMO_ENABLED === 'true') console.log(`  Demo account   : ${c.bold(process.env.DEMO_EMAIL || 'demo@massar.dz')}  /  ${process.env.DEMO_PASSWORD}`);

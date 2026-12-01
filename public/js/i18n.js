@@ -2,6 +2,8 @@
 window.I18N = {
   // =========================================================================
   ar: {
+    proforma: 'الفاتورة الشكلية',
+    resetDemo: 'إعادة تعيين العرض التجريبي', resetDemoConfirm: 'ستُحذف كل التعديلات على المؤسسة التجريبية (الوحدات، البنود، البطاقات، المستخدمون الإضافيون) وتُستعاد بياناتها الأصلية. بيانات الدخول التجريبية لا تتغير. المؤسسات الأخرى لا تتأثر.', demoReset: 'تمت إعادة العرض التجريبي إلى حالته الأصلية.',
     bellAdminHeader: 'ما يتطلب انتباه إدارة المنصة', bellPendingReq: 'طلبات بانتظار المعالجة', bellSubs: 'اشتراكات تنتهي قريباً أو منتهية', bellFailedMail: '{n} رسالة فشل إرسالها خلال 7 أيام', bellAdminNothing: 'لا شيء يتطلب انتباهكم حالياً.', subExpiresIn: 'ينتهي خلال {n} يوماً ({d})', subExpiredOn: 'انتهى في {d} — وضع القراءة فقط',
     manageUsers: 'المستخدمون', addUser: 'إضافة مستخدم', setPassword: 'تعيين كلمة المرور', lblPasswordOpt: 'كلمة المرور (اتركها فارغة لتوليدها تلقائياً)', credsTitle: 'بيانات الدخول', credsNote: 'انسخوها الآن وسلّموها للمستخدم — لن تُعرض مرة أخرى.', copy: 'نسخ', copied: 'تم النسخ.', 'a_user.password_set': 'تعيين كلمة مرور جديدة للمستخدم [{email}].',
     st_ref: 'مرجع قانوني', st_term: 'مصطلح منهجي',
@@ -244,6 +246,8 @@ window.I18N = {
 
   // =========================================================================
   fr: {
+    proforma: 'Facture proforma',
+    resetDemo: 'Réinitialiser la démo', resetDemoConfirm: 'Toutes les modifications de l’institution de démonstration (unités, règles, fiches, utilisateurs ajoutés) seront effacées et les données d’origine restaurées. Les identifiants de démo restent les mêmes. Les autres institutions ne sont pas touchées.', demoReset: 'Démo restaurée à son état d’origine.',
     bellAdminHeader: 'À traiter par l’administration', bellPendingReq: 'Demandes en attente', bellSubs: 'Abonnements bientôt expirés ou expirés', bellFailedMail: '{n} e-mail(s) en échec sur 7 jours', bellAdminNothing: 'Rien à traiter pour le moment.', subExpiresIn: 'Expire dans {n} jour(s) ({d})', subExpiredOn: 'Expiré le {d} — lecture seule',
     manageUsers: 'Utilisateurs', addUser: 'Ajouter un utilisateur', setPassword: 'Définir le mot de passe', lblPasswordOpt: 'Mot de passe (laisser vide pour le générer)', credsTitle: 'Identifiants de connexion', credsNote: 'Copiez-les maintenant et transmettez-les à l’utilisateur — ils ne seront plus affichés.', copy: 'Copier', copied: 'Copié.', 'a_user.password_set': 'Nouveau mot de passe défini pour [{email}].',
     st_ref: 'Référence juridique', st_term: 'Terme du glossaire',
@@ -473,6 +477,8 @@ window.I18N = {
 
   // =========================================================================
   en: {
+    proforma: 'Proforma invoice',
+    resetDemo: 'Reset demo', resetDemoConfirm: 'All changes to the demo institution (units, rules, cards, added users) will be erased and its original sample data restored. The demo login stays the same. Other institutions are not affected.', demoReset: 'Demo restored to its original state.',
     bellAdminHeader: 'Needs the platform admin’s attention', bellPendingReq: 'Pending requests', bellSubs: 'Subscriptions expiring or expired', bellFailedMail: '{n} email(s) failed in the last 7 days', bellAdminNothing: 'Nothing needs your attention right now.', subExpiresIn: 'Expires in {n} day(s) ({d})', subExpiredOn: 'Expired on {d} — read-only',
     manageUsers: 'Users', addUser: 'Add user', setPassword: 'Set password', lblPasswordOpt: 'Password (leave empty to generate one)', credsTitle: 'Login details', credsNote: 'Copy them now and give them to the user — they won’t be shown again.', copy: 'Copy', copied: 'Copied.', 'a_user.password_set': 'New password set for [{email}].',
     st_ref: 'Legal reference', st_term: 'Glossary term',

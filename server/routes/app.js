@@ -508,6 +508,12 @@ router.get('/subscription', (req, res) => {
   });
 });
 
+router.get('/subscription/invoice/:ref', wrap(async (req, res) => {
+  const r = get('SELECT * FROM activation_requests WHERE ref = ? AND institution_id = ?', req.params.ref, inst(req));
+  if (!r) throw notFound();
+  await require('./public').sendProforma(res, r);
+}));
+
 router.post('/subscription/renew', A.requirePerm('subscription.manage'), wrap(async (req, res) => {
   const plan = oneOf(req.body.plan, ['1y', '2y'], 'plan');
   const i = get('SELECT * FROM institutions WHERE id = ?', inst(req));

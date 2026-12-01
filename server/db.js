@@ -212,6 +212,11 @@ CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(user_id, id);
 
 db.exec(SCHEMA);
 
+// migration: attachment names on sent emails
+if (!db.prepare("SELECT 1 FROM pragma_table_info('email_outbox') WHERE name = 'attachments'").get()) {
+  db.exec('ALTER TABLE email_outbox ADD COLUMN attachments TEXT');
+}
+
 // migration: databases created before unit merging existed
 {
   const row = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'org_history'").get();

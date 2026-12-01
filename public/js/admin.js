@@ -14,7 +14,7 @@ async function renderAdmin() {
   const pending = adminData.requests.filter(r => r.status === 'awaiting_payment' || r.status === 'payment_received').length;
   const tab = (id, label, n) => `<button onclick="adminTab='${id}'; renderCurrentModule()" class="px-4 py-2 rounded-xl text-xs font-bold ${adminTab === id ? 'bg-massar-navy text-white' : 'bg-white border border-slate-200 text-massar-navy hover:border-massar-teal'}">${esc(label)}${n ? ` <span class="ms-1 px-1.5 rounded-full bg-rose-600 text-white text-[10px]">${n}</span>` : ''}</button>`;
   return `<div class="space-y-6">
-    ${pageHeader(t('adTitle'), t('adDesc'), btn('openNewInstitutionModal()', 'fa-plus', t('newInstitution')))}
+    ${pageHeader(t('adTitle'), t('adDesc'), `${S.config?.demo ? btn('resetDemo()', 'fa-rotate-left', t('resetDemo'), 'bg-amber-600 hover:bg-amber-700') : ''}${btn('openNewInstitutionModal()', 'fa-plus', t('newInstitution'))}`)}
     <div class="flex flex-wrap gap-2">${tab('requests', t('tabRequests'), pending)}${tab('institutions', t('tabInstitutions'))}${tab('outbox', t('tabOutbox'))}</div>
     ${adminTab === 'requests' ? adminRequests() : adminTab === 'institutions' ? adminInstitutions() : adminOutbox()}
   </div>`;
@@ -41,6 +41,7 @@ function adminRequests() {
           ${r.status === 'awaiting_payment' ? `<button onclick="setRequestStatus(${r.id}, 'payment_received')" class="px-2.5 py-1.5 rounded-lg bg-sky-600 text-white font-bold">${esc(t('markPaid'))}</button>` : ''}
           ${['awaiting_payment', 'payment_received'].includes(r.status) ? `<button onclick="openActivateModal(${r.id})" class="px-2.5 py-1.5 rounded-lg bg-massar-teal text-white font-bold">${esc(t('activate'))}</button>
             <button onclick="setRequestStatus(${r.id}, 'rejected')" class="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 font-bold">${esc(t('reject'))}</button>` : ''}
+          <a href="/api/admin/requests/${r.id}/invoice" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-massar-teal font-bold text-center"><i class="fa-regular fa-file-pdf text-rose-600"></i> ${esc(t('proforma'))}</a>
           ${r.status === 'rejected' ? `<button onclick="setRequestStatus(${r.id}, 'awaiting_payment')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold">${esc(t('reopen'))}</button>` : ''}
         </div></td></tr>`).join('') : `<tr><td colspan="8" class="py-8 text-center text-slate-500">${esc(t('noData'))}</td></tr>`}</tbody>
     </table></div>`;
@@ -75,7 +76,7 @@ function adminOutbox() {
     <div class="bg-white rounded-2xl border border-massar-border shadow-xs overflow-x-auto"><table class="w-full text-start border-collapse text-xs">
       <thead><tr class="bg-massar-navy text-white"><th class="py-3 px-3 text-start">${esc(t('th_date'))}</th><th class="py-3 px-3 text-start">${esc(t('th_to'))}</th><th class="py-3 px-3 text-start">${esc(t('th_subject2'))}</th><th class="py-3 px-3 text-center">${esc(t('th_status'))}</th><th class="py-3 px-3"></th></tr></thead>
       <tbody class="divide-y divide-slate-100">${rows.length ? rows.map(m => `<tr class="hover:bg-slate-50">
-        <td class="py-2.5 px-3 font-latin whitespace-nowrap text-slate-500">${fmtDate(m.created_at, true)}</td><td class="py-2.5 px-3 font-latin">${esc(m.to_addr)}</td><td class="py-2.5 px-3">${esc(m.subject)}</td>
+        <td class="py-2.5 px-3 font-latin whitespace-nowrap text-slate-500">${fmtDate(m.created_at, true)}</td><td class="py-2.5 px-3 font-latin">${esc(m.to_addr)}</td><td class="py-2.5 px-3">${esc(m.subject)}${m.attachments ? `<div class="text-[10px] text-slate-500"><i class="fa-solid fa-paperclip"></i> ${esc(m.attachments)}</div>` : ''}</td>
         <td class="py-2.5 px-3 text-center"><span class="font-bold ${m.status === 'failed' ? 'text-rose-600' : m.status === 'sent' ? 'text-emerald-700' : 'text-amber-700'}">${esc(t('mail_' + m.status))}</span>${m.error ? `<div class="text-[10px] text-rose-500">${esc(m.error)}</div>` : ''}</td>
         <td class="py-2.5 px-3"><button onclick="viewEmail(${m.id})" class="px-2.5 py-1 rounded-lg border border-slate-200 font-bold">${esc(t('viewEmail'))}</button></td></tr>`).join('') : `<tr><td colspan="5" class="py-8 text-center text-slate-500">${esc(t('outboxEmpty'))}</td></tr>`}</tbody>
     </table></div>`;
@@ -119,6 +120,13 @@ async function openInstUsersModal(id) {
   bindForm('instUserForm', async d => {
     const r = await api('POST', `/api/admin/institutions/${id}/users`, d);
     showCredentials(r.email, r.password, () => { renderCurrentModule(); openInstUsersModal(id); });
+  });
+}
+
+function resetDemo() {
+  confirmDialog({
+    title: t('resetDemo'), message: esc(t('resetDemoConfirm')), confirmLabel: t('resetDemo'),
+    onConfirm: async () => { try { await api('POST', '/api/admin/demo/reset'); closeModal(); showToast(t('demoReset')); renderCurrentModule(); } catch (e) { toastErr(e); } },
   });
 }
 

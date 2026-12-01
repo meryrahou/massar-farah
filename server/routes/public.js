@@ -8,6 +8,15 @@ const { sendMail } = require('../mailer');
 const tpl = require('../emails/templates');
 const { subscriptionOf } = require('../services');
 const push = require('../push');
+const { buildProforma, proformaNumber } = require('../invoice');
+
+/** Send a request's proforma invoice as a PDF download. */
+async function sendProforma(res, r) {
+  const pdf = await buildProforma({ ref: r.ref, kind: r.kind, createdAt: r.created_at, lang: r.lang, orgName: r.org_name, orgType: r.org_type,
+    contactName: r.contact_name, email: r.email, phone: r.phone, plan: r.plan });
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${proformaNumber(r.ref)}.pdf"` });
+  res.send(pdf);
+}
 
 const router = express.Router();
 
@@ -117,12 +126,17 @@ async function createRequest({ kind, orgName, orgType, plan, contactName, emailA
   run(`INSERT INTO activation_requests(ref, kind, org_name, org_type, plan, contact_name, email, phone, message, lang, institution_id)
        VALUES (?,?,?,?,?,?,?,?,?,?,?)`, ref, kind, orgName, orgType, plan, contactName, emailAddr, phone, message, lng, institutionId);
 
-  await sendMail({ to: emailAddr, ...tpl.activationRequestReceived({ lang: lng, ref, orgName, plan, contactName }) });
+  const pdf = await buildProforma({ ref, kind, lang: lng, orgName, orgType, contactName, email: emailAddr, phone, plan });
+  await sendMail({
+    to: emailAddr,
+    ...tpl.activationRequestReceived({ lang: lng, ref, orgName, plan, contactName }),
+    attachments: [{ filename: `${proformaNumber(ref)}.pdf`, content: pdf, contentType: 'application/pdf' }],
+  });
 
   // each platform admin gets it in their own interface language
   const admins = new Map(all("SELECT email, lang FROM users WHERE role = 'superadmin' AND active = 1").map(r => [r.email.toLowerCase(), r.lang]));
   const extra = (process.env.PLATFORM_ADMIN_EMAIL || '').toLowerCase();
-  if (extra && !admins.has(extra)) admins.set(extra, process.env.PLATFORM_ADMIN_LANG || 'fr');
+  if (extra && !admins.has(extra)) admins.set(extra, process.env.PLATFORM_ADMIN_LANG || 'ar');
   for (const [to, l] of admins) {
     await sendMail({ to, ...tpl.adminNewRequest({ lang: lang(l), ref, kind, orgName, orgType, plan, email: emailAddr, phone, contactName, message }) });
   }
@@ -146,4 +160,4 @@ router.post('/requests', formLimiter, wrap(async (req, res) => {
   res.json({ ok: true, ref });
 }));
 
-module.exports = { router, createRequest, mePayload, ORG_TYPES };
+module.exports = { router, createRequest, mePayload, ORG_TYPES, sendProforma };

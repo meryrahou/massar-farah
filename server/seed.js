@@ -9,8 +9,8 @@ function bootstrap() {
   if (get("SELECT id FROM users WHERE role = 'superadmin'")) return;
   const email = (process.env.SUPERADMIN_EMAIL || 'admin@massar.dz').toLowerCase();
   const pw = process.env.SUPERADMIN_PASSWORD;
-  const r = run("INSERT INTO users(email, name, role, lang, password_hash) VALUES (?, ?, 'superadmin', 'fr', ?)",
-    email, process.env.SUPERADMIN_NAME || 'Administrateur MASSAR', pw ? A.hashPassword(pw) : null);
+  const r = run("INSERT INTO users(email, name, role, lang, password_hash) VALUES (?, ?, 'superadmin', ?, ?)",
+    email, process.env.SUPERADMIN_NAME || 'مدير منصة مسار', ['ar', 'fr', 'en'].includes(process.env.SUPERADMIN_LANG) ? process.env.SUPERADMIN_LANG : 'ar', pw ? A.hashPassword(pw) : null);
   if (pw) {
     console.log(`[seed] super-admin created: ${email} (password from SUPERADMIN_PASSWORD)`);
   } else {
@@ -73,7 +73,34 @@ function seedDemo() {
   console.log(`[seed] demo institution created — login: ${email} / ${pw}`);
 }
 
-module.exports = { bootstrap, seedDemo };
+/**
+ * Remove an institution and everything it owns, in dependency order.
+ * The audit log is append-only per institution; it goes only together with the institution itself.
+ */
+function deleteInstitution(id) {
+  tx(() => {
+    run('DELETE FROM cards WHERE institution_id = ?', id);
+    run('DELETE FROM tgda_rules WHERE institution_id = ?', id);
+    run('DELETE FROM users WHERE institution_id = ?', id);          // sessions, tokens, notifications, push cascade
+    run('DELETE FROM org_history WHERE institution_id = ?', id);
+    run('DELETE FROM rule_log WHERE institution_id = ?', id);
+    run('DELETE FROM subscriptions WHERE institution_id = ?', id);
+    run('UPDATE activation_requests SET institution_id = NULL WHERE institution_id = ?', id);
+    run('UPDATE org_units SET parent_id = NULL WHERE institution_id = ?', id);
+    run('DELETE FROM org_units WHERE institution_id = ?', id);
+    run('DELETE FROM institutions WHERE id = ?', id);                // audit_log cascades with it
+  });
+}
+
+/** Wipe the demo institution and recreate it with fresh sample data (same demo login). */
+function resetDemo() {
+  const email = (process.env.DEMO_EMAIL || 'demo@massar.dz').toLowerCase();
+  const u = get('SELECT institution_id FROM users WHERE email = ?', email);
+  if (u && u.institution_id) deleteInstitution(u.institution_id);
+  seedDemo();
+}
+
+module.exports = { bootstrap, seedDemo, resetDemo, deleteInstitution };
 
 if (require.main === module && process.argv.includes('--demo')) {
   bootstrap();
