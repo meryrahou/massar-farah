@@ -274,8 +274,20 @@ BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;
 `);
 
 // ---------- small helpers ----------
-// libsql adds a `_metadata` field to rows; strip it so both engines return identical rows.
-const clean = r => { if (r && typeof r === 'object' && '_metadata' in r) delete r._metadata; return r; };
+// Normalise rows so both engines return identical objects:
+//  - libsql adds a `_metadata` field → removed;
+//  - Turso may rewrite SQL keywords used as column names in capitals when the schema is created
+//    remotely (e.g. `plan` became `PLAN`) → all column names are returned in lowercase.
+//    (Every column and alias in MASSAR is lowercase snake_case.)
+const clean = r => {
+  if (!r || typeof r !== 'object') return r;
+  if ('_metadata' in r) delete r._metadata;
+  for (const k of Object.keys(r)) {
+    const low = k.toLowerCase();
+    if (low !== k) { if (!(low in r)) r[low] = r[k]; delete r[k]; }
+  }
+  return r;
+};
 const all = (sql, ...p) => db.prepare(sql).all(...p).map(clean);
 const get = (sql, ...p) => clean(db.prepare(sql).get(...p));
 const run = (sql, ...p) => {
