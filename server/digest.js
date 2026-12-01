@@ -66,14 +66,15 @@ async function runDigest({ institutionId = null, userId = null } = {}) {
   return users;
 }
 
-/** ISO week id like "2026-W48" (Africa/Algiers is UTC+1; a Sunday-morning run stays in the same week). */
+/**
+ * Summary period = the week that starts on Sunday (the day the summary is due), in Algiers time.
+ * Key is that Sunday's date, e.g. "2026-12-06". A run on any other day (a manual test) belongs to the
+ * period of the previous Sunday, so it never blocks the next Sunday's summary.
+ */
 function weekId(d = new Date()) {
-  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-  const day = t.getUTCDay() || 7;
-  t.setUTCDate(t.getUTCDate() + 4 - day);
-  const y = t.getUTCFullYear();
-  const w = Math.ceil(((t - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7);
-  return `${y}-W${String(w).padStart(2, '0')}`;
+  const local = new Date(d.getTime() + 60 * 60 * 1000); // Africa/Algiers = UTC+1, no DST
+  local.setUTCDate(local.getUTCDate() - local.getUTCDay()); // back to Sunday
+  return local.toISOString().slice(0, 10);
 }
 
 /**
