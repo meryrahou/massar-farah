@@ -9,6 +9,7 @@ const ORG_TYPES_UI = ['central_admin', 'local_authority', 'public_institution', 
 
 async function renderAdmin() {
   adminData = await api('GET', '/api/admin/overview');
+  refreshBell();
   if (adminTab === 'outbox') adminData.outbox = (await api('GET', '/api/admin/outbox')).emails;
   const pending = adminData.requests.filter(r => r.status === 'awaiting_payment' || r.status === 'payment_received').length;
   const tab = (id, label, n) => `<button onclick="adminTab='${id}'; renderCurrentModule()" class="px-4 py-2 rounded-xl text-xs font-bold ${adminTab === id ? 'bg-massar-navy text-white' : 'bg-white border border-slate-200 text-massar-navy hover:border-massar-teal'}">${esc(label)}${n ? ` <span class="ms-1 px-1.5 rounded-full bg-rose-600 text-white text-[10px]">${n}</span>` : ''}</button>`;

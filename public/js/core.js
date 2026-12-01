@@ -281,7 +281,28 @@ function renderShell() {
 
 function setVisible(id, on) { document.getElementById(id).classList.toggle('hidden', !on); }
 
+/** Forget everything belonging to the previous user (bell, caches, filters, timers). */
+function resetSessionState() {
+  S.session = (S.session || 0) + 1;           // late responses from the old session are ignored
+  S.bell = null;
+  S.pushOn = false;
+  clearInterval(S.bellTimer);
+  S.bellTimer = null;
+  const badge = document.getElementById('headerAlertBadge');
+  badge.textContent = '0';
+  badge.classList.add('hidden');
+  const panel = document.getElementById('bellPanel');
+  panel.innerHTML = '';
+  panel.classList.add('hidden');
+  document.getElementById('moduleContainer').innerHTML = '';
+  if (typeof unitsCache !== 'undefined') { unitsCache = []; rulesCache = []; cardsCache = []; usersCache = []; workflowCache = []; reportRows = []; }
+  if (typeof lcFilter !== 'undefined') Object.assign(lcFilter, { status: '', unit: '', q: '' });
+  if (typeof rpFilter !== 'undefined') rpFilter.alertsOnly = false;
+  if (typeof adminData !== 'undefined') { adminData = null; adminTab = 'requests'; }
+}
+
 function enterLanding() {
+  resetSessionState();
   setVisible('landingView', true);
   setVisible('workspaceView', false);
   setVisible('setPasswordView', false);
@@ -295,6 +316,7 @@ function enterLanding() {
 }
 
 function enterWorkspace(view) {
+  resetSessionState();
   setVisible('landingView', false);
   setVisible('setPasswordView', false);
   setVisible('workspaceView', true);
@@ -308,7 +330,9 @@ function enterWorkspace(view) {
     applyStaticI18n();
   }
   navigateTo(view || (isSuper() ? 'admin' : 'dashboard'));
-  if (!isSuper()) { refreshBell(); ensurePushSubscription(false); }
+  refreshBell();
+  S.bellTimer = setInterval(refreshBell, 2 * 60 * 1000);
+  if (!isSuper()) ensurePushSubscription(false);
 }
 
 function navigateTo(view) {
@@ -395,9 +419,15 @@ const STATUS_BADGE = {
 };
 
 async function refreshBell() {
+  if (!S.me) return;
+  const session = S.session;
   try {
-    S.bell = await api('GET', '/api/app/notifications');
-    const n = S.bell.alerts.length;
+    const data = isSuper()
+      ? { admin: true, ...(await api('GET', '/api/admin/notifications')) }
+      : await api('GET', '/api/app/notifications');
+    if (session !== S.session) return;        // user changed meanwhile
+    S.bell = data;
+    const n = data.admin ? data.count : data.alerts.length;
     const badge = document.getElementById('headerAlertBadge');
     badge.textContent = n > 99 ? '99+' : n;
     badge.classList.toggle('hidden', n === 0);
@@ -413,11 +443,44 @@ async function toggleBell(e) {
   await refreshBell();
   renderBellPanel();
   panel.classList.remove('hidden');
-  if (S.bell?.unread) api('POST', '/api/app/notifications/read').catch(() => {});
+  if (!isSuper() && S.bell?.unread) api('POST', '/api/app/notifications/read').catch(() => {});
+}
+
+function renderAdminBellPanel(panel) {
+  const b = S.bell || { requests: [], subscriptions: [], failedEmails: 0 };
+  const go = tab => `adminTab='${tab}'; navigateTo('admin'); renderCurrentModule();`;
+  panel.innerHTML = `
+    <div class="p-4 bg-massar-navy text-white">
+      <div class="text-sm font-extrabold">${esc(t('bellAdminHeader'))}</div>
+      <div class="grid grid-cols-3 gap-2 mt-3 text-center">
+        <div class="bg-white/10 rounded-xl py-2"><div class="text-lg font-extrabold">${b.requests.length}</div><div class="text-[10px] text-slate-300 leading-tight px-1">${esc(t('tabRequests'))}</div></div>
+        <div class="bg-white/10 rounded-xl py-2"><div class="text-lg font-extrabold">${b.subscriptions.length}</div><div class="text-[10px] text-slate-300 leading-tight px-1">${esc(t('th_sub'))}</div></div>
+        <div class="bg-white/10 rounded-xl py-2"><div class="text-lg font-extrabold">${b.failedEmails}</div><div class="text-[10px] text-slate-300 leading-tight px-1">${esc(t('mail_failed'))}</div></div>
+      </div>
+    </div>
+    <div class="max-h-80 overflow-y-auto divide-y divide-slate-100">
+      ${b.requests.length ? `<div class="px-4 pt-3 pb-1 text-[11px] font-extrabold text-slate-500">${esc(t('bellPendingReq'))}</div>
+        ${b.requests.map(r => `<button onclick="${go('requests')}" class="w-full text-start px-4 py-2.5 hover:bg-slate-50 flex items-start gap-3">
+          <i class="fa-solid ${r.status === 'payment_received' ? 'fa-money-check-dollar text-sky-600' : 'fa-hourglass-half text-amber-600'} mt-1 shrink-0"></i>
+          <div class="min-w-0"><div class="text-xs font-bold text-massar-navy truncate"><span class="font-latin">${esc(r.ref)}</span> — ${esc(r.org_name)}</div>
+          <div class="text-[11px] text-slate-500">${esc(t('kind_' + r.kind))} • ${esc(t('plan_' + r.plan))} • ${esc(t('rs_' + r.status))}</div></div></button>`).join('')}` : ''}
+      ${b.subscriptions.length ? `<div class="px-4 pt-3 pb-1 text-[11px] font-extrabold text-slate-500">${esc(t('bellSubs'))}</div>
+        ${b.subscriptions.map(s => `<button onclick="${go('institutions')}" class="w-full text-start px-4 py-2.5 hover:bg-slate-50 flex items-start gap-3">
+          <i class="fa-solid ${s.expired ? 'fa-lock text-rose-600' : 'fa-calendar-xmark text-amber-600'} mt-1 shrink-0"></i>
+          <div class="min-w-0"><div class="text-xs font-bold text-massar-navy truncate">${esc(s.name)}</div>
+          <div class="text-[11px] text-slate-500">${esc(s.expired ? t('subExpiredOn', { d: s.end_date }) : t('subExpiresIn', { n: s.daysLeft, d: s.end_date }))}</div></div></button>`).join('')}` : ''}
+      ${b.failedEmails ? `<button onclick="${go('outbox')}" class="w-full text-start px-4 py-2.5 hover:bg-slate-50 flex items-start gap-3"><i class="fa-solid fa-envelope-circle-check text-rose-600 mt-1"></i>
+        <div class="text-xs font-bold text-massar-navy">${esc(t('bellFailedMail', { n: b.failedEmails }))}</div></button>` : ''}
+      ${!b.count ? `<div class="p-6 text-center text-xs text-slate-500">${esc(t('bellAdminNothing'))}</div>` : ''}
+    </div>
+    <div class="p-3 border-t border-slate-100 bg-slate-50 flex justify-end">
+      <button onclick="${go('requests')}" class="px-3 py-2 rounded-xl bg-massar-navy text-white text-[11px] font-bold">${esc(t('menu_admin'))}</button>
+    </div>`;
 }
 
 function renderBellPanel() {
   const panel = document.getElementById('bellPanel');
+  if (isSuper()) { renderAdminBellPanel(panel); return; }
   const alerts = S.bell?.alerts || [];
   const groups = { overdue: [], due: [], near: [] };
   alerts.forEach(a => groups[a.status]?.push(a));

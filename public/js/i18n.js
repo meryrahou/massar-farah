@@ -2,6 +2,7 @@
 window.I18N = {
   // =========================================================================
   ar: {
+    bellAdminHeader: 'ما يتطلب انتباه إدارة المنصة', bellPendingReq: 'طلبات بانتظار المعالجة', bellSubs: 'اشتراكات تنتهي قريباً أو منتهية', bellFailedMail: '{n} رسالة فشل إرسالها خلال 7 أيام', bellAdminNothing: 'لا شيء يتطلب انتباهكم حالياً.', subExpiresIn: 'ينتهي خلال {n} يوماً ({d})', subExpiredOn: 'انتهى في {d} — وضع القراءة فقط',
     manageUsers: 'المستخدمون', addUser: 'إضافة مستخدم', setPassword: 'تعيين كلمة المرور', lblPasswordOpt: 'كلمة المرور (اتركها فارغة لتوليدها تلقائياً)', credsTitle: 'بيانات الدخول', credsNote: 'انسخوها الآن وسلّموها للمستخدم — لن تُعرض مرة أخرى.', copy: 'نسخ', copied: 'تم النسخ.', 'a_user.password_set': 'تعيين كلمة مرور جديدة للمستخدم [{email}].',
     st_ref: 'مرجع قانوني', st_term: 'مصطلح منهجي',
     mergeUnit: 'دمج في وحدة أخرى', mergeTitle: 'دمج الوحدة «{n}»', lblMergeTarget: 'الوحدة المستقبِلة', merged: 'تم الدمج وتوثيقه في سجل التعديلات الهيكلية.', hist_merged: 'دمج وحدة',
@@ -243,6 +244,7 @@ window.I18N = {
 
   // =========================================================================
   fr: {
+    bellAdminHeader: 'À traiter par l’administration', bellPendingReq: 'Demandes en attente', bellSubs: 'Abonnements bientôt expirés ou expirés', bellFailedMail: '{n} e-mail(s) en échec sur 7 jours', bellAdminNothing: 'Rien à traiter pour le moment.', subExpiresIn: 'Expire dans {n} jour(s) ({d})', subExpiredOn: 'Expiré le {d} — lecture seule',
     manageUsers: 'Utilisateurs', addUser: 'Ajouter un utilisateur', setPassword: 'Définir le mot de passe', lblPasswordOpt: 'Mot de passe (laisser vide pour le générer)', credsTitle: 'Identifiants de connexion', credsNote: 'Copiez-les maintenant et transmettez-les à l’utilisateur — ils ne seront plus affichés.', copy: 'Copier', copied: 'Copié.', 'a_user.password_set': 'Nouveau mot de passe défini pour [{email}].',
     st_ref: 'Référence juridique', st_term: 'Terme du glossaire',
     mergeUnit: 'Fusionner dans une autre unité', mergeTitle: 'Fusionner l’unité « {n} »', lblMergeTarget: 'Unité d’accueil', merged: 'Fusion effectuée et historisée.', hist_merged: 'Fusion d’unité',
@@ -471,6 +473,7 @@ window.I18N = {
 
   // =========================================================================
   en: {
+    bellAdminHeader: 'Needs the platform admin’s attention', bellPendingReq: 'Pending requests', bellSubs: 'Subscriptions expiring or expired', bellFailedMail: '{n} email(s) failed in the last 7 days', bellAdminNothing: 'Nothing needs your attention right now.', subExpiresIn: 'Expires in {n} day(s) ({d})', subExpiredOn: 'Expired on {d} — read-only',
     manageUsers: 'Users', addUser: 'Add user', setPassword: 'Set password', lblPasswordOpt: 'Password (leave empty to generate one)', credsTitle: 'Login details', credsNote: 'Copy them now and give them to the user — they won’t be shown again.', copy: 'Copy', copied: 'Copied.', 'a_user.password_set': 'New password set for [{email}].',
     st_ref: 'Legal reference', st_term: 'Glossary term',
     mergeUnit: 'Merge into another unit', mergeTitle: 'Merge unit “{n}”', lblMergeTarget: 'Receiving unit', merged: 'Units merged and recorded in the change history.', hist_merged: 'Unit merged',

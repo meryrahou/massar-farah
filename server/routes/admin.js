@@ -47,6 +47,19 @@ router.get('/overview', (_req, res) => {
   });
 });
 
+// What needs the platform admin's attention (header bell)
+router.get('/notifications', (_req, res) => {
+  const requests = all(`SELECT id, ref, kind, org_name, plan, status, created_at FROM activation_requests
+                        WHERE status IN ('awaiting_payment','payment_received') ORDER BY id DESC LIMIT 50`);
+  const today = new Date();
+  const subscriptions = all('SELECT id, name FROM institutions').map(i => ({ ...i, sub: subscriptionOf(i.id) }))
+    .filter(i => !i.sub.none && ((i.sub.active && i.sub.daysLeft <= 30) ||
+      (!i.sub.active && (today - new Date(i.sub.end_date)) / 864e5 <= 30)))
+    .map(i => ({ id: i.id, name: i.name, end_date: i.sub.end_date, daysLeft: i.sub.active ? i.sub.daysLeft : null, expired: !i.sub.active }));
+  const failedEmails = get("SELECT COUNT(*) AS n FROM email_outbox WHERE status = 'failed' AND created_at >= datetime('now','-7 days')").n;
+  res.json({ requests, subscriptions, failedEmails, count: requests.length + subscriptions.length + (failedEmails ? 1 : 0) });
+});
+
 router.get('/outbox', (_req, res) => {
   res.json({ emails: all('SELECT id, to_addr, subject, status, error, created_at FROM email_outbox ORDER BY id DESC LIMIT 200') });
 });
