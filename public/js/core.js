@@ -170,6 +170,42 @@ function confirmDialog({ title, message, confirmLabel, danger = true, reasonLabe
   });
 }
 
+/** Show a login once (email + password) with a copy button. */
+function showCredentials(email, password, after) {
+  openModal(`
+    ${modalHeader(esc(t('credsTitle')))}
+    <div class="p-4 rounded-xl bg-massar-tealSoft/60 border border-massar-teal/30 space-y-2 text-sm" dir="ltr">
+      <div><span class="text-slate-500">${esc(t('th_email'))}:</span> <strong class="font-latin text-massar-navy">${esc(email)}</strong></div>
+      <div><span class="text-slate-500">${esc(t('lblPassword'))}:</span> <strong id="credPw" class="font-latin text-massar-navy select-all">${esc(password)}</strong></div>
+    </div>
+    <p class="text-[11px] text-amber-700 mt-3"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(t('credsNote'))}</p>
+    <div class="flex justify-end gap-2 pt-4">
+      <button id="credCopy" class="px-4 py-2 rounded-xl border border-massar-teal text-massar-teal text-xs font-bold"><i class="fa-regular fa-copy"></i> ${esc(t('copy'))}</button>
+      <button id="credClose" class="px-5 py-2 rounded-xl bg-massar-navy text-white text-xs font-bold">${esc(t('close'))}</button>
+    </div>`);
+  document.getElementById('credCopy').onclick = () => {
+    navigator.clipboard?.writeText(`${email}\n${password}`).then(() => showToast(t('copied')), () => {});
+  };
+  document.getElementById('credClose').onclick = () => { closeModal(); if (after) after(); };
+}
+
+/** Ask for an optional password (empty = generate), POST it, then show the resulting login. */
+function openSetPasswordModal(url, email, after) {
+  openModal(`<form id="setPwAdminForm" class="space-y-4">
+    ${modalHeader(esc(t('setPassword')), esc(email))}
+    <div><label class="block text-xs font-bold text-massar-navy mb-1">${esc(t('lblPasswordOpt'))}</label>
+      <input name="password" type="text" autocomplete="off" minlength="10" class="w-full rounded-xl border border-slate-300 p-2.5 text-sm font-latin" dir="ltr" />
+      <p class="text-[11px] text-slate-500 mt-1">${esc(t('spRule'))}</p></div>
+    <div class="flex justify-end gap-2 pt-2">
+      <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">${esc(t('cancel'))}</button>
+      <button type="submit" class="px-5 py-2 rounded-xl bg-massar-teal text-white text-xs font-bold">${esc(t('setPassword'))}</button>
+    </div></form>`);
+  bindForm('setPwAdminForm', async d => {
+    const r = await api('POST', url, d);
+    showCredentials(r.email, r.password, after);
+  });
+}
+
 function formData(form) {
   const out = {};
   new FormData(form).forEach((v, k) => { out[k] = typeof v === 'string' ? v.trim() : v; });

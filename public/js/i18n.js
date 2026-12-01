@@ -2,6 +2,7 @@
 window.I18N = {
   // =========================================================================
   ar: {
+    manageUsers: 'المستخدمون', addUser: 'إضافة مستخدم', setPassword: 'تعيين كلمة المرور', lblPasswordOpt: 'كلمة المرور (اتركها فارغة لتوليدها تلقائياً)', credsTitle: 'بيانات الدخول', credsNote: 'انسخوها الآن وسلّموها للمستخدم — لن تُعرض مرة أخرى.', copy: 'نسخ', copied: 'تم النسخ.', 'a_user.password_set': 'تعيين كلمة مرور جديدة للمستخدم [{email}].',
     st_ref: 'مرجع قانوني', st_term: 'مصطلح منهجي',
     mergeUnit: 'دمج في وحدة أخرى', mergeTitle: 'دمج الوحدة «{n}»', lblMergeTarget: 'الوحدة المستقبِلة', merged: 'تم الدمج وتوثيقه في سجل التعديلات الهيكلية.', hist_merged: 'دمج وحدة',
     mergeDesc: 'ستُنقل إلى الوحدة المستقبِلة: {cards} بطاقة، {rules} بند TGDA، {children} وحدة فرعية و{users} مستخدم، ثم تُحذف هذه الوحدة. يبقى الاسم القديم محفوظاً في السجل.',
@@ -242,6 +243,7 @@ window.I18N = {
 
   // =========================================================================
   fr: {
+    manageUsers: 'Utilisateurs', addUser: 'Ajouter un utilisateur', setPassword: 'Définir le mot de passe', lblPasswordOpt: 'Mot de passe (laisser vide pour le générer)', credsTitle: 'Identifiants de connexion', credsNote: 'Copiez-les maintenant et transmettez-les à l’utilisateur — ils ne seront plus affichés.', copy: 'Copier', copied: 'Copié.', 'a_user.password_set': 'Nouveau mot de passe défini pour [{email}].',
     st_ref: 'Référence juridique', st_term: 'Terme du glossaire',
     mergeUnit: 'Fusionner dans une autre unité', mergeTitle: 'Fusionner l’unité « {n} »', lblMergeTarget: 'Unité d’accueil', merged: 'Fusion effectuée et historisée.', hist_merged: 'Fusion d’unité',
     mergeDesc: 'Seront transférés vers l’unité d’accueil : {cards} fiche(s), {rules} règle(s), {children} sous-unité(s) et {users} utilisateur(s), puis cette unité sera supprimée. L’ancien nom reste dans l’historique.',
@@ -469,6 +471,7 @@ window.I18N = {
 
   // =========================================================================
   en: {
+    manageUsers: 'Users', addUser: 'Add user', setPassword: 'Set password', lblPasswordOpt: 'Password (leave empty to generate one)', credsTitle: 'Login details', credsNote: 'Copy them now and give them to the user — they won’t be shown again.', copy: 'Copy', copied: 'Copied.', 'a_user.password_set': 'New password set for [{email}].',
     st_ref: 'Legal reference', st_term: 'Glossary term',
     mergeUnit: 'Merge into another unit', mergeTitle: 'Merge unit “{n}”', lblMergeTarget: 'Receiving unit', merged: 'Units merged and recorded in the change history.', hist_merged: 'Unit merged',
     mergeDesc: 'Moved to the receiving unit: {cards} card(s), {rules} rule(s), {children} sub-unit(s) and {users} user(s); then this unit is removed. Its former name stays in the history.',

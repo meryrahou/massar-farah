@@ -148,6 +148,58 @@ router.post('/institutions/:id/resend-invite', wrap(async (req, res) => {
   res.json({ ok: true, email: admin.email });
 }));
 
+// ---------- users of an institution (platform admin) ----------
+const INST_ROLES = ['admin', 'supervisor', 'approver', 'correspondent', 'viewer'];
+const crypto = require('node:crypto');
+const genPassword = () => `${crypto.randomBytes(8).toString('base64url').replace(/[-_]/g, 'x')}7m`;
+
+/** Use the given password (validated) or generate one; returns the clear password once. */
+function resolvePassword(input) {
+  const pw = String(input || '').trim();
+  if (!pw) return genPassword();
+  if (!A.validatePassword(pw)) throw bad('weak_password');
+  return pw;
+}
+
+router.get('/institutions/:id/users', (req, res) => {
+  const i = get('SELECT id, name FROM institutions WHERE id = ?', req.params.id);
+  if (!i) throw new HttpError(404, 'not_found');
+  res.json({
+    institution: i,
+    users: all(`SELECT us.id, us.email, us.name, us.title, us.role, us.unit_id, us.active, us.last_login,
+                  (us.password_hash IS NOT NULL) AS activated, u.name AS unit_name
+                FROM users us LEFT JOIN org_units u ON u.id = us.unit_id WHERE us.institution_id = ? ORDER BY us.id`, i.id),
+    units: all('SELECT id, code, name FROM org_units WHERE institution_id = ? ORDER BY code', i.id),
+  });
+});
+
+router.post('/institutions/:id/users', wrap(async (req, res) => {
+  const i = get('SELECT * FROM institutions WHERE id = ?', req.params.id);
+  if (!i) throw new HttpError(404, 'not_found');
+  const b = req.body || {};
+  const role = oneOf(b.role, INST_ROLES, 'role');
+  const unitId = b.unit_id ? Number(b.unit_id) : null;
+  if (unitId && !get('SELECT id FROM org_units WHERE id = ? AND institution_id = ?', unitId, i.id)) throw bad('invalid_choice', { field: 'unit_id' });
+  if (role === 'correspondent' && !unitId) throw bad('required', { field: 'unit_id' });
+  const em = email(b.email);
+  if (get('SELECT id FROM users WHERE email = ?', em)) throw bad('email_taken');
+  const password = resolvePassword(b.password);
+  const r = run('INSERT INTO users(institution_id, email, name, title, role, unit_id, lang, password_hash) VALUES (?,?,?,?,?,?,?,?)',
+    i.id, em, str(b.name, { max: 120, required: true, field: 'name' }), str(b.title, { max: 120 }), role, unitId, lang(b.lang), A.hashPassword(password));
+  audit(req.user, i.id, 'users', J('user.invited', { email: em, role }));
+  res.json({ id: Number(r.lastInsertRowid), email: em, password });
+}));
+
+router.post('/users/:uid/password', wrap((req, res) => {
+  const u = get("SELECT * FROM users WHERE id = ? AND role != 'superadmin'", req.params.uid);
+  if (!u) throw new HttpError(404, 'not_found');
+  const password = resolvePassword(req.body?.password);
+  run('UPDATE users SET password_hash = ?, active = 1 WHERE id = ?', A.hashPassword(password), u.id);
+  run('DELETE FROM sessions WHERE user_id = ?', u.id);
+  audit(req.user, u.institution_id, 'users', J('user.password_set', { email: u.email }));
+  res.json({ email: u.email, password });
+}));
+
 // Create an institution directly (without a public request)
 router.post('/institutions', wrap(async (req, res) => {
   const b = req.body;

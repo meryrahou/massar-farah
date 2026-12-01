@@ -59,6 +59,7 @@ function adminInstitutions() {
           <div class="text-[11px] text-slate-500">${esc(t('plan_' + i.subscription.plan))} — ${esc(t('until', { d: i.subscription.end_date }))}</div>`}</td>
         <td class="py-3 px-3 text-center font-bold">${i.users_count}</td><td class="py-3 px-3 text-center font-bold">${i.cards_count}</td>
         <td class="py-3 px-3"><div class="flex flex-wrap gap-1.5 justify-center">
+          <button onclick="openInstUsersModal(${i.id})" class="px-2.5 py-1.5 rounded-lg bg-massar-navy text-white font-bold"><i class="fa-solid fa-users"></i> ${esc(t('manageUsers'))}</button>
           <button onclick="openAddPeriodModal(${i.id})" class="px-2.5 py-1.5 rounded-lg bg-massar-teal text-white font-bold">${esc(t('addPeriod'))}</button>
           ${i.subscription.active ? `<button onclick="suspendInstitution(${i.id})" class="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 font-bold">${esc(t('suspend'))}</button>` : ''}
           <button onclick="resendAdminInvite(${i.id})" class="px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold">${esc(t('resendAdmin'))}</button>
@@ -77,6 +78,47 @@ function adminOutbox() {
         <td class="py-2.5 px-3 text-center"><span class="font-bold ${m.status === 'failed' ? 'text-rose-600' : m.status === 'sent' ? 'text-emerald-700' : 'text-amber-700'}">${esc(t('mail_' + m.status))}</span>${m.error ? `<div class="text-[10px] text-rose-500">${esc(m.error)}</div>` : ''}</td>
         <td class="py-2.5 px-3"><button onclick="viewEmail(${m.id})" class="px-2.5 py-1 rounded-lg border border-slate-200 font-bold">${esc(t('viewEmail'))}</button></td></tr>`).join('') : `<tr><td colspan="5" class="py-8 text-center text-slate-500">${esc(t('outboxEmpty'))}</td></tr>`}</tbody>
     </table></div>`;
+}
+
+async function openInstUsersModal(id) {
+  let data;
+  try { data = await api('GET', `/api/admin/institutions/${id}/users`); } catch (e) { toastErr(e); return; }
+  const { institution, users, units } = data;
+  openModal(`
+    ${modalHeader(esc(t('manageUsers')), esc(institution.name))}
+    <div class="overflow-x-auto border border-slate-200 rounded-xl"><table class="w-full text-xs">
+      <thead><tr class="bg-slate-100 text-massar-navy"><th class="p-2 text-start">${esc(t('lblName'))}</th><th class="p-2 text-start">${esc(t('th_email'))}</th><th class="p-2 text-start">${esc(t('th_role'))}</th><th class="p-2 text-center">${esc(t('th_status'))}</th><th class="p-2"></th></tr></thead>
+      <tbody class="divide-y divide-slate-100">${users.map(u => `<tr>
+        <td class="p-2 font-bold text-massar-navy">${esc(u.name)}</td><td class="p-2 font-latin">${esc(u.email)}</td>
+        <td class="p-2">${esc(t('role_' + u.role))}${u.unit_name ? `<div class="text-[10px] text-slate-500">${esc(u.unit_name)}</div>` : ''}</td>
+        <td class="p-2 text-center">${!u.active ? `<span class="text-rose-600 font-bold">${esc(t('userInactive'))}</span>` : u.activated ? `<span class="text-emerald-700 font-bold">${esc(t('userActive'))}</span>` : `<span class="text-amber-700 font-bold">${esc(t('userPending'))}</span>`}</td>
+        <td class="p-2 text-end"><button data-uid="${u.id}" data-email="${esc(u.email)}" class="setpw px-2.5 py-1 rounded-lg border border-slate-200 hover:border-massar-teal font-bold whitespace-nowrap"><i class="fa-solid fa-key"></i> ${esc(t('setPassword'))}</button></td>
+      </tr>`).join('') || `<tr><td colspan="5" class="p-4 text-center text-slate-500">${esc(t('noData'))}</td></tr>`}</tbody></table></div>
+
+    <form id="instUserForm" class="mt-5 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+      <div class="text-sm font-extrabold text-massar-navy"><i class="fa-solid fa-user-plus text-massar-teal"></i> ${esc(t('addUser'))}</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div><label class="${LBL}">${esc(t('lblName'))}</label><input name="name" required maxlength="120" class="${INPUT}" /></div>
+        <div><label class="${LBL}">${esc(t('th_email'))}</label><input name="email" type="email" required dir="ltr" class="${INPUT}" /></div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div><label class="${LBL}">${esc(t('lblUserRole'))}</label><select name="role" class="${INPUT}">${options(['admin', 'supervisor', 'approver', 'correspondent', 'viewer'], 'admin', v => t('role_' + v))}</select></div>
+        <div><label class="${LBL}">${esc(t('lblUserUnit'))}</label><select name="unit_id" class="${INPUT}"><option value="">${esc(t('none'))}</option>${options(units.map(u => u.id), '', v => units.find(u => u.id === v).name)}</select></div>
+        <div><label class="${LBL}">${esc(t('lblLang'))}</label><select name="lang" class="${INPUT}">${options(['ar', 'fr', 'en'], S.lang, v => ({ ar: 'العربية', fr: 'Français', en: 'English' }[v]))}</select></div>
+      </div>
+      <div><label class="${LBL}">${esc(t('lblPasswordOpt'))}</label><input name="password" type="text" autocomplete="off" dir="ltr" class="${INPUT} font-latin" /></div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">${esc(t('close'))}</button>
+        <button type="submit" class="px-5 py-2 rounded-xl bg-massar-teal text-white text-xs font-bold">${esc(t('addUser'))}</button>
+      </div>
+    </form>`, true);
+  document.querySelectorAll('#customModalContent .setpw').forEach(b => {
+    b.onclick = () => openSetPasswordModal(`/api/admin/users/${b.dataset.uid}/password`, b.dataset.email, () => openInstUsersModal(id));
+  });
+  bindForm('instUserForm', async d => {
+    const r = await api('POST', `/api/admin/institutions/${id}/users`, d);
+    showCredentials(r.email, r.password, () => { renderCurrentModule(); openInstUsersModal(id); });
+  });
 }
 
 async function setRequestStatus(id, status) {

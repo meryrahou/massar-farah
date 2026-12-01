@@ -954,6 +954,7 @@ async function renderSettings() {
           <td class="py-3 px-4 font-latin text-slate-500 whitespace-nowrap">${fmtDate(x.last_login, true)}</td>
           <td class="py-3 px-4"><div class="flex items-center justify-center gap-1.5">
             <button onclick="openUserModal(${x.id})" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-massar-teal text-massar-navy font-bold">${esc(t('edit'))}</button>
+            <button onclick="openSetPasswordModal('/api/app/users/${x.id}/password', '${esc(x.email).replace(/'/g, '')}', renderCurrentModule)" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-massar-teal text-massar-navy font-bold whitespace-nowrap"><i class="fa-solid fa-key"></i> ${esc(t('setPassword'))}</button>
             ${!x.activated ? `<button onclick="resendInvite(${x.id})" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-massar-teal text-massar-teal font-bold whitespace-nowrap">${esc(t('resendInvite'))}</button>` : ''}
           </div></td></tr>`).join('')}</tbody>
       </table></div>

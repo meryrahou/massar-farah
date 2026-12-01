@@ -448,6 +448,19 @@ router.put('/users/:id', A.requirePerm('users.manage'), wrap((req, res) => {
   res.json({ ok: true });
 }));
 
+// Set a user's password directly (useful while no email server is configured). Returned once.
+router.post('/users/:id/password', A.requirePerm('users.manage'), wrap((req, res) => {
+  const u = get('SELECT * FROM users WHERE id = ? AND institution_id = ?', req.params.id, inst(req));
+  if (!u) throw notFound();
+  let pw = String(req.body?.password || '').trim();
+  if (!pw) pw = `${require('node:crypto').randomBytes(8).toString('base64url').replace(/[-_]/g, 'x')}7m`;
+  else if (!A.validatePassword(pw)) throw bad('weak_password');
+  run('UPDATE users SET password_hash = ? WHERE id = ?', A.hashPassword(pw), u.id);
+  if (u.id !== req.user.id) run('DELETE FROM sessions WHERE user_id = ?', u.id);
+  audit(req.user, inst(req), 'users', J('user.password_set', { email: u.email }));
+  res.json({ email: u.email, password: pw });
+}));
+
 router.post('/users/:id/resend', A.requirePerm('users.manage'), wrap(async (req, res) => {
   const user = get('SELECT * FROM users WHERE id = ? AND institution_id = ?', req.params.id, inst(req));
   if (!user) throw notFound();
