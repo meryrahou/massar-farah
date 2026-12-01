@@ -10,7 +10,11 @@ const fs = require('node:fs');
  *             at start-up; every write goes straight to Turso, and this server sees it immediately.
  *  DB_DRIVER=libsql forces the libsql engine on a plain local file (used to test that engine).
  */
-const TURSO_URL = process.env.TURSO_DATABASE_URL || '';
+// Values pasted into a hosting dashboard often carry an invisible line break, spaces or quotes;
+// an auth token with such characters makes the database library crash at start-up.
+const cleanSecret = v => String(v || '').trim().replace(/^["']|["']$/g, '').replace(/^Bearer\s+/i, '').replace(/\s+/g, '');
+const TURSO_URL = cleanSecret(process.env.TURSO_DATABASE_URL);
+const TURSO_TOKEN = cleanSecret(process.env.TURSO_AUTH_TOKEN);
 const DRIVER = TURSO_URL ? 'turso' : process.env.DB_DRIVER === 'libsql' ? 'libsql' : 'node';
 const DB_PATH = process.env.DB_PATH || path.join(__dirname, '..', 'data', DRIVER === 'turso' ? 'massar-replica.db' : 'massar.db');
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
@@ -25,7 +29,13 @@ if (DRIVER === 'node') {
   if (DRIVER === 'turso') {
     // the replica is disposable: start from a clean copy so it always matches Turso exactly
     for (const f of [DB_PATH, `${DB_PATH}-wal`, `${DB_PATH}-shm`, `${DB_PATH}-info`, `${DB_PATH}-client_wal_index`]) fs.rmSync(f, { force: true });
-    db = new Database(DB_PATH, { syncUrl: TURSO_URL, authToken: process.env.TURSO_AUTH_TOKEN || undefined });
+    if (!/^(libsql|https?):\/\/[^\s/]+/.test(TURSO_URL)) {
+      throw new Error(`TURSO_DATABASE_URL looks wrong ("${TURSO_URL.slice(0, 40)}…"); expected libsql://<name>.turso.io`);
+    }
+    if (TURSO_TOKEN && !/^[A-Za-z0-9._-]+$/.test(TURSO_TOKEN)) {
+      throw new Error('TURSO_AUTH_TOKEN contains invalid characters — copy the token again from Turso, without anything around it');
+    }
+    db = new Database(DB_PATH, { syncUrl: TURSO_URL, authToken: TURSO_TOKEN || undefined });
     db.sync();
     console.log('[db] cloud database (Turso) — local replica synced');
   } else {
