@@ -864,7 +864,7 @@ async function requestRenewal(plan) {
   confirmDialog({
     title: t('kqRequestRenew'), message: `<strong>${esc(t('plan_' + plan))}</strong> — ${fmtMoney(S.config.prices[plan])}<br><span class="text-xs text-slate-500">${t('payStep2')}</span>`, danger: false,
     onConfirm: async () => {
-      try { const { ref } = await api('POST', '/api/app/subscription/renew', { plan }); closeModal(); showToast(t('kqRenewSent', { ref })); renderCurrentModule(); } catch (e) { toastErr(e); }
+      try { const { ref } = await api('POST', '/api/app/subscription/renew', { plan }); closeModal(); showToast(t(S.config?.emailEnabled ? 'kqRenewSent' : 'kqRenewSentNoMail', { ref })); renderCurrentModule(); } catch (e) { toastErr(e); }
     },
   });
 }
@@ -956,7 +956,7 @@ async function renderSettings() {
           <td class="py-3 px-4"><div class="flex items-center justify-center gap-1.5">
             <button onclick="openUserModal(${x.id})" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-massar-teal text-massar-navy font-bold">${esc(t('edit'))}</button>
             <button onclick="openSetPasswordModal('/api/app/users/${x.id}/password', '${esc(x.email).replace(/'/g, '')}', renderCurrentModule)" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-massar-teal text-massar-navy font-bold whitespace-nowrap"><i class="fa-solid fa-key"></i> ${esc(t('setPassword'))}</button>
-            ${!x.activated ? `<button onclick="resendInvite(${x.id})" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-massar-teal text-massar-teal font-bold whitespace-nowrap">${esc(t('resendInvite'))}</button>` : ''}
+            ${!x.activated && S.config?.emailEnabled ? `<button onclick="resendInvite(${x.id})" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-massar-teal text-massar-teal font-bold whitespace-nowrap">${esc(t('resendInvite'))}</button>` : ''}
           </div></td></tr>`).join('')}</tbody>
       </table></div>
     </div>` : ''}
@@ -1002,7 +1002,11 @@ function openUserModal(id) {
   </form>`);
   bindForm('userForm', async d => {
     if (x) { d.active = !!d.active; await api('PUT', `/api/app/users/${x.id}`, d); showToast(t('saved')); }
-    else { await api('POST', '/api/app/users', d); showToast(t('inviteSent')); }
+    else {
+      const r = await api('POST', '/api/app/users', d);
+      if (!S.config?.emailEnabled) { renderCurrentModule(); openSetPasswordModal(`/api/app/users/${r.id}/password`, r.email, renderCurrentModule); return; }
+      showToast(t('inviteSent'));
+    }
     closeModal(); renderCurrentModule();
   });
 }

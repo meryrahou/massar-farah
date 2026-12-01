@@ -49,3 +49,14 @@ Le Kiosque, activated after payment (CCP / cheque / bank transfer).
     - in-app renewal reminder (≤ 60 days before expiry) for the institution admin
     - operations report (audit log export, CSV)
 21. [ ] Open decisions for the owner: optional AI assistance (doc: «ممكن / يمكن دمج»); Excel template import of TGDA (doc 1 allows, doc 2 forbids)
+
+## Round 3 (sharing, hosting, polish)
+22. [x] Users: platform admin manages users of any institution; "Set password" everywhere (works without email)
+23. [x] Bell: role-aware (platform admin sees requests/subscriptions/failed emails), no data across sessions, auto-refresh
+24. [x] Launcher, share link (Cloudflare tunnel), GitHub Codespaces config
+25. [x] Proforma invoice PDF (AR + FR/EN): attached to emails, downloadable from console, Le Kiosque and the request confirmation (signed link)
+26. [x] Demo reset; Arabic default for the platform admin
+27. [x] Free hosting: Render + Turso (libsql replica), Sunday summary via GitHub Actions, at most once per week
+28. [x] Fixes found in production: pasted-token crash, Turso upper-casing a column name ('plan'), Sunday period
+29. [x] Email: Brevo/SMTP support; currently OFF — every screen adapts (direct passwords, admin contact, invoice download)
+30. [ ] Owner to provide: CCP account, invoice company details, VAT; email service (Brevo) in her name when ready

@@ -64,7 +64,7 @@ function adminInstitutions() {
           <button onclick="openInstUsersModal(${i.id})" class="px-2.5 py-1.5 rounded-lg bg-massar-navy text-white font-bold"><i class="fa-solid fa-users"></i> ${esc(t('manageUsers'))}</button>
           <button onclick="openAddPeriodModal(${i.id})" class="px-2.5 py-1.5 rounded-lg bg-massar-teal text-white font-bold">${esc(t('addPeriod'))}</button>
           ${i.subscription.active ? `<button onclick="suspendInstitution(${i.id})" class="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 font-bold">${esc(t('suspend'))}</button>` : ''}
-          <button onclick="resendAdminInvite(${i.id})" class="px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold">${esc(t('resendAdmin'))}</button>
+          ${S.config?.emailEnabled ? `<button onclick="resendAdminInvite(${i.id})" class="px-2.5 py-1.5 rounded-lg border border-slate-200 font-bold">${esc(t('resendAdmin'))}</button>` : ''}
         </div></td></tr>`).join('') : `<tr><td colspan="6" class="py-8 text-center text-slate-500">${esc(t('noData'))}</td></tr>`}</tbody>
     </table></div>`;
 }
@@ -138,7 +138,7 @@ function openActivateModal(id) {
   const r = adminData.requests.find(x => x.id === id);
   openModal(`<form id="activateForm" class="space-y-4">
     ${modalHeader(esc(t('activateTitle', { r: r.ref })), esc(`${r.org_name} — ${t('plan_' + r.plan)}`))}
-    <p class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-2.5">${esc(t('activateNote'))}</p>
+    <p class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-2.5">${esc(t(S.config?.emailEnabled ? 'activateNote' : 'activateNoteNoMail'))}</p>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <div><label class="${LBL}">${esc(t('lblPaymentMethod'))}</label><select name="payment_method" class="${INPUT}">${options(PAY_METHODS, 'ccp', v => t('pay_' + v))}</select></div>
       <div><label class="${LBL}">${esc(t('lblInvoiceRef'))}</label><input name="invoice_ref" maxlength="60" class="${INPUT} font-latin" /></div>
@@ -151,7 +151,11 @@ function openActivateModal(id) {
   </form>`);
   bindForm('activateForm', async d => {
     const res = await api('POST', `/api/admin/requests/${id}/activate`, d);
-    closeModal(); showToast(t('activated', { d: res.end })); renderCurrentModule();
+    showToast(t('activated', { d: res.end }));
+    renderCurrentModule();
+    // no email service: set the new administrator's password right away
+    if (!S.config?.emailEnabled && res.admin_user_id) openSetPasswordModal(`/api/admin/users/${res.admin_user_id}/password`, res.admin_email);
+    else closeModal();
   });
 }
 

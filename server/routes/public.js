@@ -9,6 +9,15 @@ const tpl = require('../emails/templates');
 const { subscriptionOf } = require('../services');
 const push = require('../push');
 const { buildProforma, proformaNumber } = require('../invoice');
+const crypto = require('node:crypto');
+const { getSetting, setSetting } = require('../db');
+
+/** Signature that lets the requester (not logged in) download their own proforma invoice. */
+function invoiceToken(ref) {
+  let secret = getSetting('invoice_link_secret');
+  if (!secret) { secret = crypto.randomBytes(32).toString('hex'); setSetting('invoice_link_secret', secret); }
+  return crypto.createHmac('sha256', secret).update(String(ref)).digest('base64url').slice(0, 32);
+}
 
 /** Send a request's proforma invoice as a PDF download. */
 async function sendProforma(res, r) {
@@ -31,6 +40,8 @@ router.get('/config', (_req, res) => {
     prices: { '1y': p.price1y, '2y': p.price2y },
     payment: { ccpAccount: p.ccpAccount, ccpHolder: p.ccpHolder, chequePayee: p.chequePayee, confirmEmail: p.confirmEmail },
     demo: process.env.DEMO_ENABLED === 'true',
+    emailEnabled: require('../mailer').getMode() !== 'log',
+    adminContact: process.env.PLATFORM_ADMIN_EMAIL || p.confirmEmail,
     vapidPublicKey: push.publicKey(),
   });
 });
@@ -157,7 +168,18 @@ router.post('/requests', formLimiter, wrap(async (req, res) => {
     message: str(b.message, { max: 1000, field: 'message' }),
     lng: lang(b.lang),
   });
-  res.json({ ok: true, ref });
+  res.json({ ok: true, ref, invoiceUrl: `/api/requests/${encodeURIComponent(ref)}/invoice?t=${invoiceToken(ref)}` });
+}));
+
+// Requester's own proforma invoice (link returned right after submitting the request)
+router.get('/requests/:ref/invoice', wrap(async (req, res) => {
+  const ref = String(req.params.ref);
+  const given = String(req.query.t || '');
+  const expected = invoiceToken(ref);
+  if (given.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected))) throw new HttpError(404, 'not_found');
+  const r = get('SELECT * FROM activation_requests WHERE ref = ?', ref);
+  if (!r) throw new HttpError(404, 'not_found');
+  await sendProforma(res, r);
 }));
 
 module.exports = { router, createRequest, mePayload, ORG_TYPES, sendProforma };

@@ -30,6 +30,8 @@ function renderLandingDynamic() {
   const step3 = document.getElementById('payStep3');
   if (step3) step3.innerHTML = t('payStep3', { email: esc(S.config?.payment?.confirmEmail || '') });
   document.getElementById('heroPrimaryLbl').textContent = t(S.config?.demo ? 'demoCta' : 'requestCta');
+  const note = document.querySelector('#registerForm [data-i18n="registerNote"], #registerForm [data-i18n="registerNoteNoMail"]');
+  if (note && S.config && !S.config.emailEnabled) { note.dataset.i18n = 'registerNoteNoMail'; note.textContent = t('registerNoteNoMail'); }
 }
 
 function heroPrimary() {
@@ -95,20 +97,23 @@ async function handleRegisterSubmit(e) {
   const btn = document.getElementById('registerSubmitBtn');
   btn.disabled = true;
   try {
-    const { ref } = await api('POST', '/api/requests', { ...formData(form), lang: S.lang });
+    const { ref, invoiceUrl } = await api('POST', '/api/requests', { ...formData(form), lang: S.lang });
     form.reset();
     openModal(`
       ${modalHeader(esc(t('tabRegister')))}
       <div class="flex items-start gap-3">
         <div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl shrink-0"><i class="fa-solid fa-envelope-circle-check"></i></div>
         <div class="space-y-3 text-sm text-slate-700">
-          <p class="font-bold text-massar-navy">${esc(t('registerSuccess', { ref }))}</p>
+          <p class="font-bold text-massar-navy">${esc(t(S.config?.emailEnabled ? 'registerSuccess' : 'registerSuccessNoMail', { ref }))}</p>
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1">
             <ol class="list-decimal rtl:pr-4 ltr:pl-4 space-y-1"><li>${t('payStep2')}</li><li>${t('payStep3', { email: esc(S.config?.payment?.confirmEmail || '') })}</li></ol>
           </div>
         </div>
       </div>
-      <div class="flex justify-end pt-4"><button onclick="closeModal()" class="px-5 py-2 rounded-xl bg-massar-navy text-white text-xs font-bold">${esc(t('close'))}</button></div>`);
+      <div class="flex flex-wrap justify-end gap-2 pt-4">
+        ${invoiceUrl ? `<a href="${esc(invoiceUrl)}" target="_blank" rel="noopener" class="px-5 py-2 rounded-xl bg-massar-teal hover:bg-massar-tealLight text-white text-xs font-bold flex items-center gap-2"><i class="fa-regular fa-file-pdf"></i> ${esc(t('downloadProforma'))}</a>` : ''}
+        <button onclick="closeModal()" class="px-5 py-2 rounded-xl bg-massar-navy text-white text-xs font-bold">${esc(t('close'))}</button>
+      </div>`);
   } catch (ex) {
     toastErr(ex);
   } finally {
@@ -117,6 +122,13 @@ async function handleRegisterSubmit(e) {
 }
 
 function openForgotModal() {
+  if (S.config && !S.config.emailEnabled) {
+    openModal(`${modalHeader(esc(t('forgotTitle')))}
+      <p class="text-sm text-slate-700 leading-relaxed">${esc(t('forgotNoMail'))}</p>
+      ${S.config.adminContact ? `<p class="mt-3 text-sm font-bold text-massar-navy font-latin" dir="ltr">${esc(S.config.adminContact)}</p>` : ''}
+      <div class="flex justify-end pt-4"><button onclick="closeModal()" class="px-5 py-2 rounded-xl bg-massar-navy text-white text-xs font-bold">${esc(t('close'))}</button></div>`);
+    return;
+  }
   openModal(`
     <form id="forgotForm" class="space-y-4">
       ${modalHeader(esc(t('forgotTitle')))}

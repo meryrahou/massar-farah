@@ -2,6 +2,12 @@
 window.I18N = {
   // =========================================================================
   ar: {
+    forgotNoMail: 'إرسال الرسائل الإلكترونية غير مفعّل حالياً. لإعادة تعيين كلمة المرور، يرجى التواصل مع مشرف المنصة:',
+    registerNoteNoMail: 'بعد الإرسال يمكنكم تحميل الفاتورة الشكلية مباشرة. يُنشأ حساب المؤسسة فور تأكيد التسديد.',
+    registerSuccessNoMail: 'تم استلام طلبكم (المرجع {ref}). حمّلوا الفاتورة الشكلية أدناه واتبعوا خطوات الدفع.',
+    kqRenewSentNoMail: 'تم تسجيل طلب التجديد (المرجع {ref}). يمكنكم تحميل الفاتورة الشكلية من السجل أدناه.',
+    activateNoteNoMail: 'سيُنشأ فضاء المؤسسة وحساب المدير، ثم تعيّنون كلمة مرور المدير مباشرة لتسليمها له.',
+    downloadProforma: 'تحميل الفاتورة الشكلية (PDF)',
     proforma: 'الفاتورة الشكلية',
     resetDemo: 'إعادة تعيين العرض التجريبي', resetDemoConfirm: 'ستُحذف كل التعديلات على المؤسسة التجريبية (الوحدات، البنود، البطاقات، المستخدمون الإضافيون) وتُستعاد بياناتها الأصلية. بيانات الدخول التجريبية لا تتغير. المؤسسات الأخرى لا تتأثر.', demoReset: 'تمت إعادة العرض التجريبي إلى حالته الأصلية.',
     bellAdminHeader: 'ما يتطلب انتباه إدارة المنصة', bellPendingReq: 'طلبات بانتظار المعالجة', bellSubs: 'اشتراكات تنتهي قريباً أو منتهية', bellFailedMail: '{n} رسالة فشل إرسالها خلال 7 أيام', bellAdminNothing: 'لا شيء يتطلب انتباهكم حالياً.', subExpiresIn: 'ينتهي خلال {n} يوماً ({d})', subExpiredOn: 'انتهى في {d} — وضع القراءة فقط',
@@ -246,6 +252,12 @@ window.I18N = {
 
   // =========================================================================
   fr: {
+    forgotNoMail: 'L’envoi d’e-mails n’est pas encore activé. Pour réinitialiser votre mot de passe, contactez l’administrateur de la plateforme :',
+    registerNoteNoMail: 'Après l’envoi, vous pourrez télécharger directement la facture proforma. Le compte est créé dès confirmation du paiement.',
+    registerSuccessNoMail: 'Demande reçue (réf. {ref}). Téléchargez la facture proforma ci-dessous et suivez les étapes de paiement.',
+    kqRenewSentNoMail: 'Demande de renouvellement enregistrée (réf. {ref}). La facture proforma est disponible dans l’historique ci-dessous.',
+    activateNoteNoMail: 'L’espace et le compte administrateur seront créés ; vous définirez ensuite directement son mot de passe pour le lui transmettre.',
+    downloadProforma: 'Télécharger la facture proforma (PDF)',
     proforma: 'Facture proforma',
     resetDemo: 'Réinitialiser la démo', resetDemoConfirm: 'Toutes les modifications de l’institution de démonstration (unités, règles, fiches, utilisateurs ajoutés) seront effacées et les données d’origine restaurées. Les identifiants de démo restent les mêmes. Les autres institutions ne sont pas touchées.', demoReset: 'Démo restaurée à son état d’origine.',
     bellAdminHeader: 'À traiter par l’administration', bellPendingReq: 'Demandes en attente', bellSubs: 'Abonnements bientôt expirés ou expirés', bellFailedMail: '{n} e-mail(s) en échec sur 7 jours', bellAdminNothing: 'Rien à traiter pour le moment.', subExpiresIn: 'Expire dans {n} jour(s) ({d})', subExpiredOn: 'Expiré le {d} — lecture seule',
@@ -477,6 +489,12 @@ window.I18N = {
 
   // =========================================================================
   en: {
+    forgotNoMail: 'Email sending is not enabled yet. To reset your password, please contact the platform administrator:',
+    registerNoteNoMail: 'After sending, you can download the proforma invoice right away. The account is created once payment is confirmed.',
+    registerSuccessNoMail: 'Request received (ref. {ref}). Download the proforma invoice below and follow the payment steps.',
+    kqRenewSentNoMail: 'Renewal request recorded (ref. {ref}). The proforma invoice is available in the history below.',
+    activateNoteNoMail: 'The workspace and administrator account will be created; you then set the administrator’s password to hand over.',
+    downloadProforma: 'Download the proforma invoice (PDF)',
     proforma: 'Proforma invoice',
     resetDemo: 'Reset demo', resetDemoConfirm: 'All changes to the demo institution (units, rules, cards, added users) will be erased and its original sample data restored. The demo login stays the same. Other institutions are not affected.', demoReset: 'Demo restored to its original state.',
     bellAdminHeader: 'Needs the platform admin’s attention', bellPendingReq: 'Pending requests', bellSubs: 'Subscriptions expiring or expired', bellFailedMail: '{n} email(s) failed in the last 7 days', bellAdminNothing: 'Nothing needs your attention right now.', subExpiresIn: 'Expires in {n} day(s) ({d})', subExpiredOn: 'Expired on {d} — read-only',

@@ -1,134 +1,130 @@
 # MASSAR — منصة مسار
 
-Records-retention governance (TGDA) for Algerian institutions: org structure → retention rules →
-metadata-only record cards → automatic due dates → approval workflow → immutable audit log → reports.
-No documents are ever uploaded or stored.
+**Live:** https://massar-f94f.onrender.com
+*(free hosting: the first visit after ~15 minutes of inactivity takes up to a minute to wake up)*
 
-## Run it
+Records-retention governance (TGDA — جداول تسيير وثائق النشاط) for Algerian institutions:
+organizational structure → retention rules → metadata-only record cards → automatic due dates →
+approval workflow → tamper-proof audit log → reports. **No documents are ever uploaded or stored.**
+Interface in **Arabic, French and English**, light/dark theme.
 
-Requires **Node.js 22.13+** (https://nodejs.org). Then just:
+---
+
+## Accounts
+
+| Who | How to log in |
+|---|---|
+| **Platform admin** (owner) | `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` — on Render: *massar → Environment* |
+| **Demo institution** | the demo button on the home page, or `demo@massar.dz` / `DEMO_PASSWORD` |
+| **Institution users** | created by the platform admin (*Console → Institutions → Users*) or by an institution admin (*Settings → Users*), with **Set password** |
+
+Passwords are stored only as secure hashes — nobody can read them back; use **Set password** to issue a new one.
+
+### Roles
+| Role | Can |
+|---|---|
+| `superadmin` | Console: activation/renewal requests, institutions, subscriptions, users of any institution, sent emails, demo reset |
+| `admin` | Everything in their institution, users & roles, renewal requests |
+| `supervisor` | Org structure, TGDA rules, record cards |
+| `approver` | Approve destruction / permanent transfer when due |
+| `correspondent` | Sees and enters record cards **of their own unit only** |
+| `viewer` | Read-only |
+
+Every row carries `institution_id`; every query is scoped to the signed-in user's institution.
+
+---
+
+## How an institution joins
+1. A visitor sends **طلب تفعيل مؤسسة** (activation request) on the home page and downloads the
+   **proforma invoice** (PDF, Arabic + French/English) straight from the confirmation window.
+2. They pay (CCP / cheque) and send the proof to the payment address.
+3. In **Console → Requests**: *Payment received* → **Create account / activate** → set the new
+   admin's password (or, when email is enabled, they receive a set-password link).
+4. Renewals are requested from **Le Kiosque**; same flow. An expired subscription makes the workspace **read-only**.
+
+---
+
+## Run it on your computer
+Requires **Node.js 22.13+** (https://nodejs.org).
 
 | | |
 |---|---|
-| **macOS / Linux** | double-click **`run.command`** (or `./run.command` in a terminal) |
-| **Windows** | double-click **`run.bat`** |
-| **Any terminal** | `npm run launch` |
+| macOS / Linux | double-click **`run.command`** |
+| Windows | double-click **`run.bat`** |
+| any terminal | `npm run launch` |
 
-The launcher does everything: installs dependencies (first run), creates `.env` with generated passwords
-(first run), creates the demo institution, picks a free port if 3000 is busy, starts the server, opens the
-browser and prints the logins. `Ctrl+C` stops it.
+First run: installs dependencies, creates `.env` with generated passwords, creates the demo institution,
+picks a free port, opens the browser and prints the logins. Options: `--reset` (wipe local data), `--no-demo`, `--no-open`.
 
-Options: `npm run launch -- --reset` (wipe local data), `--no-open`, `--no-demo`.
+**Share a temporary public link from your computer:** double-click **`share.command`** / **`share.bat`**
+(or `npm run share`) — prints a `https://….trycloudflare.com` link that works while the window is open.
 
-Manual alternative: `npm install`, `cp .env.example .env` (edit it), `npm run seed:demo`, `npm start`.
+**In the browser, nothing installed:** GitHub → **Code → Codespaces → Create codespace**; MASSAR starts by itself
+(Ports tab → globe icon; set the port to *Public* to share).
 
-## Share a public link (free, from your computer)
+---
 
-Double-click **`share.command`** (macOS) or **`share.bat`** (Windows), or run `npm run share`.
-MASSAR starts and a public `https://….trycloudflare.com` link is printed: send it to anyone, it opens on
-any device. It works while that window stays open; each start gives a new link. No account needed —
-the Cloudflare tunnel tool is downloaded automatically the first time into `.tools/`.
+## Hosting (current setup: Render + Turso, both free)
+Render's free plan sleeps when idle and wipes its disk, so the data lives in **Turso**.
 
-## Host it for free (Render + Turso)
+- **Render** — service `massar`, deployed from `meryrahou/massar-farah` (`render.yaml`); every push to `main` redeploys.
+- **Turso** — database `massar-meryrahou` (`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` in Render → Environment).
+  Pasted values are cleaned automatically (spaces, line breaks, quotes).
+- **Sunday summary** — `.github/workflows/weekly-summary.yml` wakes the site every Sunday 08:00 (Algiers) and sends
+  the weekly summary (at most once per week). Needs GitHub secrets `MASSAR_URL` and `CRON_SECRET`
+  (the latter copied from Render → Environment). Can be run manually from the **Actions** tab.
 
-Render's free plan sleeps when idle and wipes its disk, so on Render the data lives in a free
-**Turso** database (`TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN`); locally nothing changes.
+To set it up from scratch: create a Turso database + token → Render **New → Blueprint** → this repo → fill in the
+requested values → add the two GitHub secrets.
 
-1. **Turso** (turso.tech): create a database, copy its URL (`libsql://…`) and create a token.
-2. **Render** (render.com): **New → Blueprint** → this repository (uses `render.yaml`) → fill in the
-   Turso URL/token, admin email/password, demo password → **Apply**. The admin and the demo
-   institution are created on first start.
-3. **Sunday summary**: in GitHub → Settings → Secrets and variables → Actions, add `MASSAR_URL`
-   (your `https://….onrender.com`) and `CRON_SECRET` (copy it from Render → Environment).
-   `.github/workflows/weekly-summary.yml` then wakes the site and sends the summary every Sunday 08:00.
-4. Later, in Render → Environment: `SMTP_*`, `MAIL_FROM`, `PAYMENT_*`, `PRICE_*`, `INVOICE_*`.
+---
 
-The first visit after a quiet period takes about a minute while Render wakes the service.
+## Email — currently **off**
+With no email service configured, nothing is sent: every message is kept in **Console → Sent emails**, the
+weekly summary still appears in the bell, and screens that would rely on email adapt (set passwords directly,
+"forgot password" shows the admin contact, invoices are downloadable).
 
-## Run it in the browser (GitHub Codespaces — nothing to install)
+To turn email on later, set **one** of these in Render → Environment (or `.env` locally):
+- **Brevo** (free, 300/day; required on Render's free plan, which blocks SMTP): `BREVO_API_KEY` + `MAIL_FROM`
+  (= the sender address verified in Brevo).
+- **SMTP** (own mail server / Gmail app password; works locally or on paid hosting): `SMTP_HOST`, `SMTP_PORT`,
+  `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`.
 
-1. On the GitHub repository page: **Code → Codespaces → Create codespace on main**.
-2. Wait 1–2 minutes: dependencies install and MASSAR starts by itself in the terminal, which prints the logins.
-3. Open the **Ports** tab → *MASSAR* (port 3000) → click the globe icon to open the app.
-4. To let someone else open it: right-click the port → **Port Visibility → Public**, and send them the link.
+Email wording (AR/FR/EN) is in `server/emails/templates.js`.
 
-Free GitHub accounts get about 60 hours of Codespaces per month (2-core machine). A codespace stops after
-~30 minutes of inactivity; reopen it from **Code → Codespaces** and MASSAR starts again with its data intact.
-Codespaces is for trying and demonstrating the platform, not for hosting it for real institutions.
+---
 
-## Accounts & roles
+## Configuration (`.env` locally, Render → Environment when hosted)
+| Setting | Purpose |
+|---|---|
+| `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `SUPERADMIN_LANG` | platform admin (created on first start) |
+| `PLATFORM_ADMIN_EMAIL` | receives "new request" notices; shown as the contact for password help |
+| `PAYMENT_CCP_ACCOUNT`, `PAYMENT_CCP_HOLDER`, `PAYMENT_CHEQUE_PAYEE`, `PAYMENT_CONFIRM_EMAIL` | payment instructions (site, emails, invoice) |
+| `PRICE_1Y`, `PRICE_2Y` | plan prices in DA (default 180 000 / 320 000) |
+| `INVOICE_ISSUER_*`, `INVOICE_VAT_RATE` | company details and VAT on the proforma invoice (empty lines are left out) |
+| `DEMO_ENABLED`, `DEMO_EMAIL`, `DEMO_PASSWORD` | demo institution and its button on the home page |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | cloud database (hosting); without them a local SQLite file is used |
+| `BREVO_API_KEY` / `SMTP_*`, `MAIL_FROM` | email (see above) |
+| `CRON_SECRET`, `DIGEST_CRON`, `DIGEST_TZ` | weekly summary trigger and schedule |
+| `APP_URL` | public address used in links (automatic on Render and with the launcher) |
 
-| Role | Who | Can |
-|---|---|---|
-| `superadmin` | Platform owner | Console: activation/renewal requests, create institutions, add/suspend subscription periods, email log |
-| `admin` | Institution archive director | Everything in their institution, users & roles, renewal requests |
-| `supervisor` | Records supervisor | Org structure, TGDA rules, record cards |
-| `approver` | Final approver | Approve destruction / permanent transfer when due |
-| `correspondent` | Unit correspondent | Sees and enters record cards **of their own unit only** |
-| `viewer` | Read-only | Read everything, change nothing |
+**Still placeholders:** the CCP account number, invoice company details (RC, NIF, NIS, AI, address) and VAT.
 
-Every row in the database carries `institution_id`; every query is scoped to the signed-in user's institution.
+---
 
-## Activation flow (new institution)
-
-1. Visitor fills **طلب تفعيل مؤسسة** on the landing page.
-2. They receive an email with payment instructions (CCP account / cheque payee / where to send the proof).
-   The platform admin receives a notification email.
-3. In **Console → Requests**, the admin marks *payment received*, then **Create account / activate**:
-   the institution, its subscription period and its admin user are created, and the admin receives a
-   *set your password* link.
-4. Renewals: the institution admin requests one from **Le Kiosque**; same email + console flow.
-   When a subscription ends, the workspace becomes **read-only** (enforced server-side).
-
-Email wording lives in **`server/emails/templates.js`** (AR/FR/EN). Payment details and prices come from `.env`.
-
-## Proforma invoice
-
-Every activation or renewal request email has a bilingual (Arabic + French, or Arabic + English) proforma
-invoice attached as a PDF. It can also be downloaded from **Console → Requests** and, for institutions, from
-**Le Kiosque**. Issuer details (address, RC, NIF, NIS, AI) and VAT come from `INVOICE_*` in `.env`.
-
-## Email
-
-Three modes, chosen automatically:
-- **Brevo** (`BREVO_API_KEY`, free 300 emails/day) — use this on Render's free plan, which blocks SMTP.
-  In Brevo: add and verify the sender address, then create an API key. `MAIL_FROM` must be that sender.
-- **SMTP** (`SMTP_*`) — your own mail server or a Gmail app password; works on your computer or paid hosting.
-- **Neither** — nothing is sent; messages are kept in **Console → Sent emails** and printed in the log.
-Every email (sent, kept or failed, with the reason) is listed in **Console → Sent emails**.
-
-## Weekly summary & desktop notifications
-
-Every Sunday 08:00 (Africa/Algiers; `DIGEST_CRON` / `DIGEST_TZ`) each user receives what needs attention —
-overdue, due, and approaching-deadline cards (correspondents: their unit only):
-
-- email (if enabled in Settings),
-- desktop notification via Web Push (after clicking *Enable on this device*),
-- in-app notification under the bell.
-
-`npm run digest:now` sends it immediately. VAPID keys are generated and stored in the DB on first start
-(or set `VAPID_*`). Web Push requires HTTPS in production (localhost is fine for development).
-
-## Production checklist
-
-- `NODE_ENV=production`, `APP_URL=https://…`, run behind HTTPS (nginx/Caddy) with `TRUST_PROXY=true`.
-- Real SMTP credentials and real payment details in `.env`.
-- `DEMO_ENABLED=false`.
-- Back up `data/massar.db` (SQLite, WAL mode) regularly.
-- Tailwind is loaded from its CDN to keep the original design pixel-identical; for production you may want
-  to compile it with the Tailwind CLI instead.
-
-## Layout
-
+## Project layout
 ```
-server/            Express API
-  index.js         app, security headers, CSRF origin check
-  db.js            schema (append-only audit_log enforced by triggers)
-  auth.js          scrypt passwords, sessions, tokens, role permissions
-  lifecycle.js     deterministic due-date engine
-  routes/          public (auth, requests) · app (institution) · admin (platform console)
-  digest.js        weekly summary (cron)        push.js   Web Push
-  emails/templates.js  ← edit email content here
-public/            the UI (same design as the original mockup)
-  js/i18n.js       all UI text in AR / FR / EN
+server/              Express API
+  index.js           app, security headers, CSRF origin check, weekly-summary trigger
+  db.js              schema + two engines: local SQLite file, or Turso (libsql) when configured
+  auth.js            scrypt passwords, sessions, tokens, role permissions
+  lifecycle.js       deterministic due-date engine
+  routes/            public (auth, requests, invoices) · app (institution) · admin (platform console)
+  invoice.js         bilingual proforma invoice PDF (font: Amiri, OFL)
+  digest.js          weekly summary · push.js desktop notifications · mailer.js email
+  emails/templates.js  ← email wording
+public/              the interface (same design as the original mockup)
+  js/i18n.js         all UI text in AR / FR / EN
+scripts/launch.js    one-command launcher (run.command / share.command)
+render.yaml          Render blueprint
 ```

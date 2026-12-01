@@ -433,7 +433,7 @@ router.post('/users', A.requirePerm('users.manage'), wrap(async (req, res) => {
   audit(req.user, inst(req), 'users', J('user.invited', { email: em, role: u.role }));
   const orgName = get('SELECT name FROM institutions WHERE id = ?', inst(req)).name;
   await sendInvite(user, orgName);
-  res.json({ id: user.id });
+  res.json({ id: user.id, email: user.email });
 }));
 
 router.put('/users/:id', A.requirePerm('users.manage'), wrap((req, res) => {

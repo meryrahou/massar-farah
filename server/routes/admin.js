@@ -137,7 +137,7 @@ router.post('/requests/:id/activate', wrap(async (req, res) => {
     ...tpl.invitation({ lang: l, name: adminName, orgName: r.org_name, roleLabel: ROLE_LABEL[l].admin, link: `${tpl.APP_URL()}/#/set-password/${token}` }),
   });
   await sendMail({ to: adminEmail, ...tpl.subscriptionActivated({ lang: l, orgName: r.org_name, plan: r.plan, endDate: period.end }) });
-  res.json({ ok: true, institution_id: instId, end: period.end });
+  res.json({ ok: true, institution_id: instId, end: period.end, admin_user_id: userId, admin_email: adminEmail });
 }));
 
 // Manually add a subscription period (e.g. payment received outside a request)
