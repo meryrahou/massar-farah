@@ -28,7 +28,7 @@ function adminRequests() {
         <th class="py-3 px-3 text-start">${esc(t('th_reqRef'))}</th><th class="py-3 px-3 text-start">${esc(t('th_kind'))}</th><th class="py-3 px-3 text-start">${esc(t('th_org'))}</th>
         <th class="py-3 px-3 text-start">${esc(t('th_plan'))}</th><th class="py-3 px-3 text-start">${esc(t('th_contact'))}</th><th class="py-3 px-3 text-start">${esc(t('th_date'))}</th>
         <th class="py-3 px-3 text-center">${esc(t('th_status'))}</th><th class="py-3 px-3 text-center">${esc(t('actions'))}</th></tr></thead>
-      <tbody class="divide-y divide-slate-100">${rows.length ? rows.map(r => `<tr class="hover:bg-slate-50 align-top">
+      <tbody class="divide-y divide-slate-100">${rows.length ? rows.map(r => `<tr data-req="${r.id}" class="hover:bg-slate-50 align-top">
         <td class="py-3 px-3 font-latin font-bold text-massar-navy whitespace-nowrap">${esc(r.ref)}</td>
         <td class="py-3 px-3">${esc(t('kind_' + r.kind))}</td>
         <td class="py-3 px-3"><div class="font-bold text-massar-navy">${esc(r.org_name)}</div><div class="text-[11px] text-slate-500">${esc(t('org_' + r.org_type))}</div>${r.message ? `<div class="text-[11px] text-slate-500 mt-1 italic">${esc(r.message)}</div>` : ''}</td>
@@ -54,7 +54,7 @@ function adminInstitutions() {
       <thead><tr class="bg-massar-navy text-white">
         <th class="py-3 px-3 text-start">#</th><th class="py-3 px-3 text-start">${esc(t('th_org'))}</th><th class="py-3 px-3 text-start">${esc(t('th_sub'))}</th>
         <th class="py-3 px-3 text-center">${esc(t('th_users'))}</th><th class="py-3 px-3 text-center">${esc(t('th_cards'))}</th><th class="py-3 px-3 text-center">${esc(t('actions'))}</th></tr></thead>
-      <tbody class="divide-y divide-slate-100">${rows.length ? rows.map(i => `<tr class="hover:bg-slate-50 align-top">
+      <tbody class="divide-y divide-slate-100">${rows.length ? rows.map(i => `<tr data-inst="${i.id}" class="hover:bg-slate-50 align-top">
         <td class="py-3 px-3 font-latin text-slate-500">${i.id}</td>
         <td class="py-3 px-3"><div class="font-bold text-massar-navy">${esc(i.name)}</div><div class="text-[11px] text-slate-500">${esc(t('org_' + i.type))} • <span class="font-latin">${esc(i.email || '')}</span></div></td>
         <td class="py-3 px-3">${i.subscription.none ? t('none') : `<span class="font-bold ${i.subscription.active ? 'text-emerald-700' : 'text-rose-600'}">${esc(t(i.subscription.active ? 'subActive' : 'subExpired'))}</span>

@@ -65,6 +65,14 @@
     [x-cloak] { display: none !important; }
     input { text-overflow: ellipsis; }
     [data-more][hidden] { display: none !important; }
+    @media print { [data-more][hidden] { display: revert !important; } }
+    /* Bell rings when something new arrives; the item a notification points to is flashed on arrival */
+    @keyframes bellRing { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(16deg); } 30% { transform: rotate(-13deg); } 45% { transform: rotate(9deg); } 60% { transform: rotate(-6deg); } 75% { transform: rotate(3deg); } }
+    .bell-ring { animation: bellRing .9s ease-in-out; transform-origin: 50% 2px; display: inline-block; }
+    @keyframes flashRing { 0%, 40% { box-shadow: 0 0 0 3px rgba(31, 163, 166, .65); background-color: rgba(31, 163, 166, .14); } 100% { box-shadow: 0 0 0 0 rgba(31, 163, 166, 0); } }
+    @keyframes flashCell { 0%, 40% { background-color: rgba(31, 163, 166, .18); } 100% { background-color: transparent; } }
+    div.flash-target { animation: flashRing 3s ease-out; }
+    tr.flash-target > td { animation: flashCell 3s ease-out; }
     /* Dropdowns: one consistent look in every browser (same height as text fields, arrow on the reading-end side) */
     select:not(#langSwitcher) {
       -webkit-appearance: none; -moz-appearance: none; appearance: none;

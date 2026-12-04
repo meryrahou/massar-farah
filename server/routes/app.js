@@ -397,6 +397,11 @@ router.post('/workflow/:id/approve', A.requirePerm('workflow.approve'), wrap((re
     run("UPDATE cards SET stage='approved', action_taken=?, approved_by=?, approved_at=datetime('now'), updated_at=datetime('now') WHERE id = ?",
       JSON.stringify({ disp: c.disposition, note }), req.user.name, c.id);
     audit(req.user, inst(req), 'approval', J('card.approved', { ref: c.ref_code, disp: c.disposition, note }));
+    // Tell the people concerned (card author, archive director, archivists), with a link to the card itself.
+    const recipients = all(`SELECT id FROM users WHERE institution_id = ? AND active = 1 AND id <> ?
+                              AND (role IN ('admin','supervisor') OR id = ?)`, inst(req), req.user.id, c.created_by || 0);
+    const title = J('card.approved', { ref: c.ref_code, subject: c.subject, disp: c.disposition, by: req.user.name });
+    recipients.forEach(u => notify(u.id, title, '', `#/lifecycle/card/${c.id}`));
   });
   res.json({ ok: true });
 }));

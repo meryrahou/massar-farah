@@ -41,7 +41,7 @@ const LIST_STEP = 20;
 const capped = items => items.map((h, i) => (i < LIST_STEP ? h : h.replace(/^(\s*<[a-z]+)/i, '$1 data-more hidden'))).join('');
 function moreButton(listId, total) {
   if (total <= LIST_STEP) return '';
-  return `<div id="${listId}-more" class="pt-4 flex flex-wrap items-center justify-center gap-2 no-print">
+  return `<div id="${listId}-more" class="pt-4 flex flex-wrap items-center justify-center gap-2 no-print no-pdf">
     <button type="button" onclick="showMore('${listId}')" class="px-4 py-2 rounded-xl border border-slate-300 hover:border-massar-teal hover:text-massar-teal text-massar-navy text-xs font-bold flex items-center gap-2 transition-colors">
       <i class="fa-solid fa-chevron-down text-[10px]"></i><span>${esc(t('loadMore'))}</span><span data-count class="font-latin text-slate-400 font-semibold" dir="ltr">${LIST_STEP} / ${total}</span></button>
     <button type="button" onclick="showMore('${listId}', true)" class="px-3 py-2 rounded-xl text-massar-teal hover:underline text-xs font-bold">${esc(t('showAll'))}</button></div>`;
@@ -190,8 +190,8 @@ async function renderStructure() {
             <th class="py-3 px-4 text-start">${esc(t('th_code'))}</th><th class="py-3 px-4 text-start">${esc(t('th_unitName'))}</th><th class="py-3 px-4 text-start">${esc(t('th_level'))}</th>
             <th class="py-3 px-4 text-start">${esc(t('th_parent'))}</th><th class="py-3 px-4 text-start">${esc(t('th_corr'))}</th><th class="py-3 px-4 text-start">${esc(t('th_role'))}</th>
             ${w ? `<th class="py-3 px-4 text-center">${esc(t('actions'))}</th>` : ''}</tr></thead>
-          <tbody class="divide-y divide-slate-100">
-            ${units.length ? planTree(units).map(u => { const k = isDirection(u) ? 'dir' : 'svc'; return `<tr class="hover:bg-slate-50 transition-colors">
+          <tbody id="planBody" class="divide-y divide-slate-100">
+            ${units.length ? capped(planTree(units).map(u => { const k = isDirection(u) ? 'dir' : 'svc'; return `<tr class="hover:bg-slate-50 transition-colors">
               <td class="py-3 px-4 font-latin font-bold ${k === 'dir' ? 'text-blue-700' : 'text-emerald-700'} rtl:border-r-4 ltr:border-l-4 ${PLAN_BAR[k]}">${esc(u.code)}</td>
               <td class="py-3 px-4 font-bold ${k === 'dir' ? 'text-blue-900' : 'text-emerald-900'}" style="padding-inline-start:${1 + u.depth * 1.4}rem">${u.depth ? '<span class="text-slate-400">└ </span>' : ''}${esc(u.name)}</td>
               <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-md text-xs font-semibold ${PLAN_CHIP[k]}">${esc(t('ut_' + u.type))}</span></td>
@@ -203,10 +203,10 @@ async function renderStructure() {
                 ${units.length > 1 ? `<button onclick="openMergeModal(${u.id})" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-massar-teal text-massar-navy text-xs" title="${esc(t('mergeUnit'))}"><i class="fa-solid fa-code-merge"></i></button>` : ''}
                 <button onclick="deleteUnit(${u.id})" class="px-2.5 py-1 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-bold" title="${esc(t('del'))}"><i class="fa-regular fa-trash-can"></i></button>
               </div></td>` : ''}
-            </tr>`; }).join('') : `<tr><td colspan="7" class="py-8 text-center text-xs text-slate-500">${esc(t('noUnits'))}</td></tr>`}
+            </tr>`; })) : `<tr><td colspan="7" class="py-8 text-center text-xs text-slate-500">${esc(t('noUnits'))}</td></tr>`}
           </tbody>
         </table>
-      </div>
+      </div>${moreButton('planBody', units.length)}
     </div>
 
     <div class="bg-white rounded-2xl border border-massar-border p-5 shadow-xs">
@@ -335,8 +335,8 @@ async function renderTgda() {
                 <th class="${th} w-[90px]">${esc(t('th_temp'))}<div class="font-semibold text-[10px] text-slate-500">${esc(t('th_value2'))}</div></th>
               </tr>
             </thead>
-            <tbody>
-              ${rules.length ? rules.map(r => `<tr class="align-top hover:bg-slate-50">
+            <tbody id="rulesBody">
+              ${rules.length ? capped(rules.map(r => `<tr class="align-top hover:bg-slate-50">
                 <td class="py-2.5 px-2 text-center font-latin font-extrabold text-massar-navy">${esc(r.code)}</td>
                 <td class="py-2.5 px-2 font-bold text-massar-navy">${esc(r.title)}</td>
                 <td class="py-2.5 px-2 text-slate-600 leading-relaxed">${esc(r.description)}</td>
@@ -351,10 +351,10 @@ async function renderTgda() {
                 ${w ? `<td class="py-2.5 px-2 no-pdf no-print"><div class="flex flex-col gap-1 items-stretch">
                   <button onclick="openRuleModal(${r.id})" class="px-2 py-1 rounded-lg border border-slate-200 hover:border-massar-teal text-massar-navy font-bold">${esc(t('edit'))}</button>
                   <button onclick="deleteRule(${r.id})" class="px-2 py-1 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 font-bold">${esc(t('del'))}</button></div></td>` : ''}
-              </tr>`).join('') : `<tr><td colspan="11" class="py-8 text-center text-slate-500">${esc(t('noRules'))}</td></tr>`}
+              </tr>`)) : `<tr><td colspan="11" class="py-8 text-center text-slate-500">${esc(t('noRules'))}</td></tr>`}
             </tbody>
           </table>
-        </div>
+        </div>${moreButton('rulesBody', rules.length)}
       </div>
     </div>
 
@@ -480,7 +480,7 @@ function drawCards() {
   const del = can('cards.delete');
   body.innerHTML = list.length ? capped(list.map(c => {
     const act = c.stage === 'approved' ? parseJson(c.action_taken) : null;
-    return `<tr class="hover:bg-slate-50 transition-colors align-top">
+    return `<tr data-card="${c.id}" class="hover:bg-slate-50 transition-colors align-top">
     <td class="py-3 px-3 font-latin font-extrabold text-massar-navy whitespace-nowrap">${esc(c.ref_code)}</td>
     <td class="py-3 px-3 font-bold text-slate-800 min-w-[200px]">${esc(c.subject)}</td>
     <td class="py-3 px-3"><span class="px-2 py-0.5 rounded bg-massar-tealSoft text-massar-teal font-bold text-[11px]">${esc(t('ruleN', { c: c.rule_code }))}</span><div class="text-slate-600 mt-1">${esc(c.unit_name)}</div></td>
@@ -580,7 +580,7 @@ async function renderWorkflow() {
     <div class="bg-white rounded-2xl border border-massar-border p-5 sm:p-6 shadow-xs">
       <h2 class="text-base font-extrabold text-massar-navy mb-4 flex items-center gap-2"><i class="fa-solid fa-clipboard-check text-massar-teal"></i><span>${esc(t('wfQueue', { n: pending.length }))}</span></h2>
       ${pending.length ? `<div id="wfQueue" class="space-y-3">${capped(pending.map(item => `
-        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div data-card="${item.id}" class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div class="space-y-1">
             <div class="flex flex-wrap items-center gap-2"><span class="font-latin font-extrabold text-sm text-massar-navy">${esc(item.ref_code)}</span>${statusBadge(item.status)}
               <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-massar-navy text-white">${esc(t('wfDisp', { d: t('disp_' + item.disposition) }))}</span></div>
@@ -702,12 +702,12 @@ function drawReport() {
         <th class="${td} text-start">${esc(t('th_ref'))}</th><th class="${td} text-start">${esc(t('th_subject'))}</th><th class="${td} text-start">${esc(t('th_unitProd'))}</th>
         <th class="${td} text-center">${esc(t('th_rule'))}</th><th class="${td} text-center">${esc(t('th_closing'))}</th><th class="${td} text-center">${esc(t('th_dueShort'))}</th>
         <th class="${td} text-center">${esc(t('th_disp'))}</th><th class="${td} text-start">${esc(t('th_location'))}</th><th class="${td} text-center">${esc(t('th_status'))}</th></tr></thead>
-      <tbody>${rows.length ? rows.map(c => `<tr>
+      <tbody id="reportBody">${rows.length ? capped(rows.map(c => `<tr>
         <td class="${td} font-latin font-bold whitespace-nowrap">${esc(c.ref_code)}</td><td class="${td}">${esc(c.subject)}</td><td class="${td}">${esc(c.unit_name)}</td>
         <td class="${td} text-center font-latin">${esc(c.rule_code)}</td><td class="${td} text-center">${c.closing_year}</td><td class="${td} text-center font-bold">${c.dueYear}</td>
         <td class="${td} text-center font-bold">${esc(t('disp_' + c.disposition))}</td><td class="${td}">${esc(c.location)}</td><td class="${td} text-center font-bold">${esc(t('status_' + c.status))}</td>
-      </tr>`).join('') : `<tr><td colspan="9" class="${td} text-center text-slate-500">${esc(t('noCards'))}</td></tr>`}</tbody>
-    </table></div>
+      </tr>`)) : `<tr><td colspan="9" class="${td} text-center text-slate-500">${esc(t('noCards'))}</td></tr>`}</tbody>
+    </table></div>${moreButton('reportBody', rows.length)}
     <div class="mt-10 pt-4 border-t border-slate-200 flex justify-between text-xs text-slate-600"><div>${esc(t('signArchive'))}</div><div>${esc(t('signDg'))}</div></div>`;
 }
 
@@ -753,6 +753,7 @@ async function exportAuditCsv() {
 async function buildPdf(elementId) {
   const W = 1040;
   const clone = document.getElementById(elementId).cloneNode(true);
+  clone.querySelectorAll('[data-more][hidden]').forEach(el => el.removeAttribute('hidden'));   // exports are always complete
   clone.removeAttribute('id');
   clone.classList.add('pdf-mode');
   clone.style.cssText = `width:${W}px;padding:24px;background:#fff;box-sizing:border-box;`;
