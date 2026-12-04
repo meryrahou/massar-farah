@@ -70,7 +70,7 @@ const formButtons = label => `<div class="flex justify-end gap-2 pt-2">
   <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">${esc(t('cancel'))}</button>
   <button type="submit" class="px-5 py-2 rounded-xl bg-massar-teal hover:bg-massar-tealLight text-white text-xs font-bold disabled:opacity-60">${esc(label)}</button></div>`;
 const options = (list, selected, labelFn) => list.map(v => `<option value="${esc(v)}" ${String(v) === String(selected ?? '') ? 'selected' : ''}>${esc(labelFn(v))}</option>`).join('');
-const statusBadge = s => `<span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold border ${STATUS_BADGE[s]}">${esc(t('status_' + s))}</span>`;
+const statusBadge = s => `<span class="inline-block whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold border ${STATUS_BADGE[s]}">${esc(t('status_' + s))}</span>`;
 
 function parseJson(s) { try { return JSON.parse(s || '{}') || {}; } catch (_) { return {}; } }
 
@@ -83,9 +83,9 @@ async function renderDashboard() {
   const pct = n => Math.round((n / total) * 100);
   if (S.bell && typeof updateBellBadge === 'function') updateBellBadge();   // badge = what is new, not the total
 
-  const bar = (label, value, color) => `
-    <div><div class="flex justify-between text-xs font-bold mb-1 gap-2"><span class="text-massar-navy">${esc(label)}</span><span class="${color.text} whitespace-nowrap">${esc(t('cardsN', { n: value }))} (${pct(value)}%)</span></div>
-    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full ${color.bar} rounded-full" style="width:${pct(value)}%"></div></div></div>`;
+  const bar = (label, value, color, phase) => `
+    <button type="button" onclick="openLifecycleWith({ phase: '${phase}' })" title="${esc(t('openFiltered'))}" class="text-start w-full rounded-xl -mx-2 px-2 py-1.5 hover:bg-slate-50 transition-colors"><div class="flex justify-between text-xs font-bold mb-1 gap-2"><span class="text-massar-navy">${esc(label)}</span><span class="${color.text} whitespace-nowrap">${esc(t('cardsN', { n: value }))} (${pct(value)}%)</span></div>
+    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full ${color.bar} rounded-full" style="width:${pct(value)}%"></div></div></button>`;
 
   return `<div class="space-y-6">
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-massar-border shadow-xs">
@@ -99,32 +99,32 @@ async function renderDashboard() {
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-      <div class="bg-white rounded-2xl border border-massar-border p-5 shadow-xs flex items-center justify-between">
+      <button type="button" onclick="openLifecycleWith({ status: 'active' })" title="${esc(t('openFiltered'))}" class="text-start bg-white rounded-2xl border border-massar-border p-5 shadow-xs flex items-center justify-between hover:shadow-md hover:-translate-y-0.5 hover:border-massar-teal transition-all">
         <div><div class="text-xs font-bold text-slate-500">${esc(t('kpiActive'))}</div><div class="text-3xl font-extrabold text-massar-navy mt-1">${d.kpis.active}</div><div class="text-[11px] text-emerald-600 font-semibold mt-1">${esc(t('kpiActiveSub'))}</div></div>
-        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl"><i class="fa-solid fa-box-archive"></i></div></div>
-      <div class="bg-white rounded-2xl border border-massar-border p-5 shadow-xs flex items-center justify-between">
+        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl"><i class="fa-solid fa-box-archive"></i></div></button>
+      <button type="button" onclick="openLifecycleWith({ status: 'near' })" title="${esc(t('openFiltered'))}" class="text-start bg-white rounded-2xl border border-massar-border p-5 shadow-xs flex items-center justify-between hover:shadow-md hover:-translate-y-0.5 hover:border-massar-teal transition-all">
         <div><div class="text-xs font-bold text-slate-500">${esc(t('kpiNear'))}</div><div class="text-3xl font-extrabold text-sky-700 mt-1">${d.kpis.near}</div><div class="text-[11px] text-sky-600 font-semibold mt-1">${esc(t('kpiNearSub'))}</div></div>
-        <div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl"><i class="fa-solid fa-hourglass-half"></i></div></div>
-      <div class="bg-white rounded-2xl border border-amber-200 p-5 shadow-xs flex items-center justify-between">
+        <div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl"><i class="fa-solid fa-hourglass-half"></i></div></button>
+      <button type="button" onclick="openLifecycleWith({ status: 'due' })" title="${esc(t('openFiltered'))}" class="text-start bg-white rounded-2xl border border-amber-200 p-5 shadow-xs flex items-center justify-between hover:shadow-md hover:-translate-y-0.5 hover:border-massar-teal transition-all">
         <div><div class="text-xs font-bold text-slate-500">${esc(t('kpiDue', { y: d.year }))}</div><div class="text-3xl font-extrabold text-amber-600 mt-1">${d.kpis.due}</div><div class="text-[11px] text-amber-700 font-semibold mt-1">${esc(t('kpiDueSub'))}</div></div>
-        <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl"><i class="fa-solid fa-bell"></i></div></div>
-      <div class="bg-white rounded-2xl border border-rose-200 p-5 shadow-xs flex items-center justify-between">
+        <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl"><i class="fa-solid fa-bell"></i></div></button>
+      <button type="button" onclick="openLifecycleWith({ status: 'overdue' })" title="${esc(t('openFiltered'))}" class="text-start bg-white rounded-2xl border border-rose-200 p-5 shadow-xs flex items-center justify-between hover:shadow-md hover:-translate-y-0.5 hover:border-massar-teal transition-all">
         <div><div class="text-xs font-bold text-slate-500">${esc(t('kpiOverdue'))}</div><div class="text-3xl font-extrabold text-rose-600 mt-1">${d.kpis.overdue}</div><div class="text-[11px] text-rose-600 font-semibold mt-1">${esc(t('kpiOverdueSub'))}</div></div>
-        <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-xl"><i class="fa-solid fa-triangle-exclamation"></i></div></div>
+        <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-xl"><i class="fa-solid fa-triangle-exclamation"></i></div></button>
     </div>
 
     <div class="bg-white rounded-2xl border border-massar-border p-5 sm:p-6 shadow-xs">
       <h2 class="text-base font-extrabold text-massar-navy flex items-center gap-2 mb-1"><i class="fa-solid fa-layer-group text-massar-teal"></i><span>${esc(t('phasesTitle'))}</span></h2>
       <p class="text-xs text-slate-500 mb-5">${esc(t('phasesDesc'))}</p>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-x-10 gap-y-4">
-        ${bar(t('ph_current'), d.phases.current, { text: 'text-massar-teal', bar: 'bg-massar-teal' })}
-        ${bar(t('ph_intermediate'), d.phases.intermediate, { text: 'text-massar-navyLight', bar: 'bg-massar-navyLight' })}
-        ${bar(t('ph_final'), d.phases.final, { text: 'text-rose-600', bar: 'bg-rose-500' })}
-        ${bar(t('ph_permanent'), d.phases.permanent, { text: 'text-emerald-700', bar: 'bg-emerald-600' })}
-        ${bar(t('ph_eliminate'), d.phases.eliminate, { text: 'text-amber-700', bar: 'bg-amber-500' })}
+        ${bar(t('ph_current'), d.phases.current, { text: 'text-massar-teal', bar: 'bg-massar-teal' }, 'current')}
+        ${bar(t('ph_intermediate'), d.phases.intermediate, { text: 'text-massar-navyLight', bar: 'bg-massar-navyLight' }, 'intermediate')}
+        ${bar(t('ph_final'), d.phases.final, { text: 'text-rose-600', bar: 'bg-rose-500' }, 'final')}
+        ${bar(t('ph_permanent'), d.phases.permanent, { text: 'text-emerald-700', bar: 'bg-emerald-600' }, 'permanent')}
+        ${bar(t('ph_eliminate'), d.phases.eliminate, { text: 'text-amber-700', bar: 'bg-amber-500' }, 'eliminate')}
       </div>
       <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-        <span>${esc(t('totalCards'))} <strong class="text-massar-navy">${d.total}</strong></span>
+        <button type="button" onclick="openLifecycleWith()" class="hover:text-massar-teal transition-colors">${esc(t('totalCards'))} <strong class="text-massar-navy">${d.total}</strong> <i class="fa-solid fa-arrow-left ltr:rotate-180 text-[10px] ms-1"></i></button>
         <span class="text-massar-teal font-bold">${esc(t('accuracy'))}</span>
       </div>
     </div>
@@ -137,7 +137,7 @@ async function renderDashboard() {
       </div>
       <div id="dbAlerts" class="divide-y divide-slate-100">
         ${d.alerts.length ? capped(d.alerts.map(a => `
-          <div class="py-3.5 flex items-start gap-3">
+          <div onclick="openCardFromList(${a.id})" class="py-3.5 px-2 -mx-2 rounded-xl flex items-start gap-3 cursor-pointer hover:bg-slate-50 transition-colors">
             <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${STATUS_BADGE[a.status]} shrink-0 mt-0.5 sm:w-36 text-center whitespace-nowrap">${esc(t('status_' + a.status))}</span>
             <div class="min-w-0"><div class="text-sm font-extrabold text-massar-navy"><span class="font-latin">${esc(a.ref_code)}</span> — ${esc(a.subject)}</div>
             <div class="text-xs text-slate-500 mt-0.5">${t('alertMeta', { unit: esc(a.unit_name), y: a.closing_year, n: a.current_years + a.intermediate_years, due: a.dueYear, disp: esc(t('disp_' + a.disposition)) })}</div></div>
@@ -189,7 +189,7 @@ async function renderStructure() {
             <th class="py-3 px-4 text-start">${esc(t('th_parent'))}</th><th class="py-3 px-4 text-start">${esc(t('th_corr'))}</th><th class="py-3 px-4 text-start">${esc(t('th_role'))}</th>
             ${w ? `<th class="py-3 px-4 text-center">${esc(t('actions'))}</th>` : ''}</tr></thead>
           <tbody id="planBody" class="divide-y divide-slate-100">
-            ${units.length ? capped(planTree(units).map(u => { const k = isDirection(u) ? 'dir' : 'svc'; return `<tr class="hover:bg-slate-50 transition-colors">
+            ${units.length ? capped(planTree(units).map(u => { const k = isDirection(u) ? 'dir' : 'svc'; return `<tr data-unit="${u.id}" class="hover:bg-slate-50 transition-colors">
               <td class="py-3 px-4 font-latin font-bold ${k === 'dir' ? 'text-blue-700' : 'text-emerald-700'} rtl:border-r-4 ltr:border-l-4 ${PLAN_BAR[k]}">${esc(u.code)}</td>
               <td class="py-3 px-4 font-bold ${k === 'dir' ? 'text-blue-900' : 'text-emerald-900'}" style="padding-inline-start:${1 + u.depth * 1.4}rem">${u.depth ? '<span class="text-slate-400">└ </span>' : ''}${esc(u.name)}</td>
               <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-md text-xs font-semibold ${PLAN_CHIP[k]}">${esc(t('ut_' + u.type))}</span></td>
@@ -334,7 +334,7 @@ async function renderTgda() {
               </tr>
             </thead>
             <tbody id="rulesBody">
-              ${rules.length ? capped(rules.map(r => `<tr class="align-top hover:bg-slate-50">
+              ${rules.length ? capped(rules.map(r => `<tr data-rule="${r.id}" class="align-top hover:bg-slate-50">
                 <td class="py-2.5 px-2 text-center font-latin font-extrabold text-massar-navy">${esc(r.code)}</td>
                 <td class="py-2.5 px-2 font-bold text-massar-navy">${esc(r.title)}</td>
                 <td class="py-2.5 px-2 text-slate-600 leading-relaxed">${esc(r.description)}</td>
@@ -433,7 +433,7 @@ function myScopeUnits() {
   while (grew) { grew = false; unitsCache.forEach(u => { if (!ids.has(u.id) && ids.has(u.parent_id)) { ids.add(u.id); grew = true; } }); }
   return unitsCache.filter(u => ids.has(u.id));
 }
-const lcFilter = { status: '', unit: '', q: '' };
+const lcFilter = { status: '', unit: '', q: '', phase: '', disp: '', sort: { key: '', dir: 'asc' } };
 
 async function renderLifecycle() {
   const [{ cards, year }, { rules }, { units }] = await Promise.all([api('GET', '/api/app/cards'), api('GET', '/api/app/rules'), api('GET', '/api/app/units')]);
@@ -443,21 +443,22 @@ async function renderLifecycle() {
     ${pageHeader(t('lcTitle'), t('lcDesc'), `
       ${w ? btn('openCardModal()', 'fa-plus', t('newCard')) : ''}`)}
     <div class="bg-white rounded-2xl border border-massar-border shadow-xs overflow-hidden">
-      <div class="p-4 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
-        <span class="text-xs font-extrabold text-massar-navy"><i class="fa-solid fa-route text-massar-teal rtl:ml-1.5 ltr:mr-1.5"></i><span id="lcCount"></span></span>
-        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <input id="lcQ" oninput="lcFilter.q=this.value; drawCards()" value="${esc(lcFilter.q)}" placeholder="${esc(t('filterSearch'))}" class="h-9 rounded-xl border border-slate-300 px-3 text-xs w-full sm:w-48" />
-          <select onchange="lcFilter.status=this.value; drawCards()" class="h-9 rounded-xl border border-slate-300 py-0 px-2 text-xs bg-white w-full sm:w-auto"><option value="">${esc(t('filterStatus'))}: ${esc(t('filterAll'))}</option>${options(['active', 'near', 'due', 'overdue', 'done'], lcFilter.status, v => t('status_' + v))}</select>
-          ${S.me.user.role !== 'correspondent' ? `<select onchange="lcFilter.unit=this.value; drawCards()" class="h-9 rounded-xl border border-slate-300 py-0 px-2 text-xs bg-white w-full sm:w-auto sm:max-w-[200px]"><option value="">${esc(t('filterUnit'))}: ${esc(t('filterAll'))}</option>${options(units.map(u => u.id), lcFilter.unit, v => units.find(u => u.id === v).name)}</select>` : ''}
+      <div class="p-4 border-b border-slate-100 bg-slate-50/70 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span class="text-xs font-extrabold text-massar-navy"><i class="fa-solid fa-route text-massar-teal rtl:ml-1.5 ltr:mr-1.5"></i><span id="lcCount"></span></span>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="lcQ" oninput="lcFilter.q=this.value; drawCards()" value="${esc(lcFilter.q)}" placeholder="${esc(t('filterSearch'))}" class="h-9 rounded-xl border border-slate-300 px-3 text-xs w-48" />
+            <select id="lcStatus" onchange="lcFilter.status=this.value; drawCards()" class="h-9 rounded-xl border border-slate-300 py-0 px-2 text-xs bg-white"><option value="">${esc(t('filterStatus'))}: ${esc(t('filterAll'))}</option>${options(LC_STATUSES, lcFilter.status, v => t('status_' + v))}</select>
+            <select id="lcPhase" onchange="lcFilter.phase=this.value; drawCards()" class="h-9 rounded-xl border border-slate-300 py-0 px-2 text-xs bg-white max-w-[220px]"><option value="">${esc(t('filterPhase'))}: ${esc(t('filterAll'))}</option>${options(LC_PHASES, lcFilter.phase, phaseLabel)}</select>
+            <select id="lcDisp" onchange="lcFilter.disp=this.value; drawCards()" class="h-9 rounded-xl border border-slate-300 py-0 px-2 text-xs bg-white"><option value="">${esc(t('filterDisp'))}: ${esc(t('filterAll'))}</option>${options(LC_DISPS, lcFilter.disp, v => t('disp_' + v))}</select>
+            ${S.me.user.role !== 'correspondent' ? `<select id="lcUnit" onchange="lcFilter.unit=this.value; drawCards()" class="h-9 rounded-xl border border-slate-300 py-0 px-2 text-xs bg-white max-w-[200px]"><option value="">${esc(t('filterUnit'))}: ${esc(t('filterAll'))}</option>${options(units.map(u => u.id), lcFilter.unit, v => units.find(u => u.id === v).name)}</select>` : ''}
+          </div>
         </div>
+        <div id="lcActive" class="hidden flex-wrap items-center gap-2"></div>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-start border-collapse text-xs">
-          <thead><tr class="bg-massar-navy text-white">
-            <th class="py-3 px-3 text-start">${esc(t('th_ref'))}</th><th class="py-3 px-3 text-start">${esc(t('th_subject'))}</th><th class="py-3 px-3 text-start">${esc(t('th_ruleUnit'))}</th>
-            <th class="py-3 px-3 text-center">${esc(t('th_closing'))}</th><th class="py-3 px-3 text-center bg-massar-navyLight">${esc(t('th_transition'))}</th><th class="py-3 px-3 text-center bg-massar-navyLight">${esc(t('th_due'))}</th>
-            <th class="py-3 px-3 text-start">${esc(t('th_location'))}</th><th class="py-3 px-3 text-center">${esc(t('th_stageStatus'))}</th>${w ? `<th class="py-3 px-3 text-center">${esc(t('actions'))}</th>` : ''}
-          </tr></thead>
+          <thead><tr id="lcHead" class="bg-massar-navy text-white"></tr></thead>
           <tbody id="cardsBody" class="divide-y divide-slate-100"></tbody>
         </table>
       </div>
@@ -467,15 +468,91 @@ async function renderLifecycle() {
 }
 afterRender.lifecycle = () => drawCards();
 
+const LC_STATUSES = ['active', 'near', 'due', 'overdue', 'done'];
+const LC_PHASES = ['current', 'intermediate', 'final', 'permanent', 'eliminate'];
+const LC_DISPS = ['eliminate', 'sampling', 'permanent'];
+const phaseLabel = v => t('ph_' + v).replace(/^\d+\.\s*/, '');
+const phaseOf = c => (c.phase === 'done_permanent' || c.phase === 'done_sampling' ? 'permanent' : c.phase === 'done_eliminate' ? 'eliminate' : c.phase);
+const URGENCY = { overdue: 0, due: 1, near: 2, active: 3, done: 4 };
+const LC_COLS = [
+  { key: 'ref', label: 'th_ref', get: c => c.ref_code },
+  { key: 'subject', label: 'th_subject', get: c => c.subject },
+  { key: 'rule', label: 'th_ruleUnit', get: c => c.rule_code, num: false },
+  { key: 'closing', label: 'th_closing', get: c => c.closing_year, num: true, center: true },
+  { key: 'transition', label: 'th_transition', get: c => c.transitionYear, num: true, center: true, shade: true },
+  { key: 'due', label: 'th_due', get: c => c.dueYear, num: true, center: true, shade: true },
+  { key: 'location', label: 'th_location', get: c => c.location || '' },
+  { key: 'status', label: 'th_stageStatus', get: c => URGENCY[c.status], num: true, center: true },
+];
+/** Open one card (dashboard alerts, workflow, lifecycle rows). */
+function openCardFromList(id) { goToCard(id); }
+
+/** Open the lifecycle list with a given filter (used by the dashboard). */
+function openLifecycleWith(f = {}) {
+  Object.assign(lcFilter, { status: '', unit: '', q: '', phase: '', disp: '' }, f);
+  navigateTo('lifecycle');
+}
+function clearLcFilters() {
+  Object.assign(lcFilter, { status: '', unit: '', q: '', phase: '', disp: '' });
+  ['lcQ', 'lcStatus', 'lcPhase', 'lcDisp', 'lcUnit'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  drawCards();
+}
+function sortLc(key) {
+  if (lcFilter.sort.key !== key) lcFilter.sort = { key, dir: 'asc' };
+  else if (lcFilter.sort.dir === 'asc') lcFilter.sort = { key, dir: 'desc' };
+  else lcFilter.sort = { key: '', dir: 'asc' };      // third click: back to the default order
+  drawCards();
+}
+function lcSorted(list) {
+  const col = LC_COLS.find(x => x.key === lcFilter.sort.key);
+  if (!col) return list;
+  const dir = lcFilter.sort.dir === 'desc' ? -1 : 1;
+  const coll = new Intl.Collator(S.lang, { numeric: true, sensitivity: 'base' });
+  return [...list].sort((a, b) => {
+    const x = col.get(a), y = col.get(b);
+    const r = col.num ? x - y : coll.compare(String(x), String(y));
+    return r * dir || coll.compare(a.ref_code, b.ref_code);
+  });
+}
+function drawLcHead(w) {
+  const head = document.getElementById('lcHead');
+  if (!head) return;
+  head.innerHTML = LC_COLS.map(col => {
+    const on = lcFilter.sort.key === col.key;
+    const icon = on ? (lcFilter.sort.dir === 'asc' ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort opacity-40';
+    return `<th class="py-0 px-0 ${col.shade ? 'bg-massar-navyLight' : ''}" aria-sort="${on ? (lcFilter.sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}">
+      <button type="button" onclick="sortLc('${col.key}')" title="${esc(t('sortBy'))}" class="w-full py-3 px-3 flex items-center gap-1.5 ${col.center ? 'justify-center' : 'justify-start'} font-bold hover:bg-white/10 transition-colors ${on ? 'text-massar-tealLight' : ''}">
+        <span>${esc(t(col.label))}</span><i class="fa-solid ${icon} text-[10px]"></i></button></th>`;
+  }).join('') + (w ? `<th class="py-3 px-3 text-center">${esc(t('actions'))}</th>` : '');
+}
+function drawLcActive() {
+  const box = document.getElementById('lcActive');
+  if (!box) return;
+  const chips = [];
+  const chip = (label, clear) => chips.push(`<span class="inline-flex items-center gap-1.5 ps-2.5 pe-1.5 py-1 rounded-full bg-massar-tealSoft text-massar-teal border border-massar-teal/20 text-[11px] font-bold">${esc(label)}
+    <button type="button" onclick="${clear}; drawCards()" class="w-4 h-4 rounded-full hover:bg-massar-teal hover:text-white flex items-center justify-center" title="${esc(t('clearFilter'))}"><i class="fa-solid fa-xmark text-[9px]"></i></button></span>`);
+  if (lcFilter.q) chip(`"${lcFilter.q}"`, "lcFilter.q=''; document.getElementById('lcQ').value=''");
+  if (lcFilter.status) chip(`${t('filterStatus')}: ${t('status_' + lcFilter.status)}`, "lcFilter.status=''; document.getElementById('lcStatus').value=''");
+  if (lcFilter.phase) chip(`${t('filterPhase')}: ${phaseLabel(lcFilter.phase)}`, "lcFilter.phase=''; document.getElementById('lcPhase').value=''");
+  if (lcFilter.disp) chip(`${t('filterDisp')}: ${t('disp_' + lcFilter.disp)}`, "lcFilter.disp=''; document.getElementById('lcDisp').value=''");
+  if (lcFilter.unit) chip(`${t('filterUnit')}: ${(unitsCache.find(u => String(u.id) === String(lcFilter.unit)) || {}).name || ''}`, "lcFilter.unit=''; const u=document.getElementById('lcUnit'); if (u) u.value=''");
+  box.innerHTML = chips.length ? chips.join('') + `<button type="button" onclick="clearLcFilters()" class="text-[11px] font-bold text-rose-600 hover:underline">${esc(t('clearFilters'))}</button>` : '';
+  box.classList.toggle('hidden', !chips.length);
+  box.classList.toggle('flex', !!chips.length);
+}
+
 function drawCards() {
   const body = document.getElementById('cardsBody');
   if (!body) return;
   const q = lcFilter.q.trim().toLowerCase();
-  const list = cardsCache.filter(c => (!lcFilter.status || c.status === lcFilter.status) && (!lcFilter.unit || String(c.unit_id) === String(lcFilter.unit))
-    && (!q || [c.ref_code, c.subject, c.location, c.unit_name].some(v => String(v || '').toLowerCase().includes(q))));
-  document.getElementById('lcCount').textContent = t('cardsTable', { n: list.length });
+  const list = lcSorted(cardsCache.filter(c => (!lcFilter.status || c.status === lcFilter.status) && (!lcFilter.unit || String(c.unit_id) === String(lcFilter.unit))
+    && (!lcFilter.phase || phaseOf(c) === lcFilter.phase) && (!lcFilter.disp || c.disposition === lcFilter.disp)
+    && (!q || [c.ref_code, c.subject, c.location, c.unit_name, c.rule_code].some(v => String(v || '').toLowerCase().includes(q)))));
+  document.getElementById('lcCount').textContent = t('cardsTable', { n: list.length }) + (list.length !== cardsCache.length ? ` ${t('ofTotal', { n: cardsCache.length })}` : '');
   const w = can('cards.write');
   const del = can('cards.delete');
+  drawLcHead(w);
+  drawLcActive();
   body.innerHTML = list.length ? capped(list.map(c => {
     const act = c.stage === 'approved' ? parseJson(c.action_taken) : null;
     return `<tr data-card="${c.id}" class="hover:bg-slate-50 transition-colors align-top">
@@ -492,7 +569,7 @@ function drawCards() {
       <button onclick="openCardModal(${c.id})" class="px-2 py-1 rounded-lg border border-slate-200 hover:border-massar-teal text-massar-navy" title="${esc(t('edit'))}"><i class="fa-regular fa-pen-to-square"></i></button>
       ${del ? `<button onclick="deleteCard(${c.id})" class="px-2 py-1 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600" title="${esc(t('del'))}"><i class="fa-regular fa-trash-can"></i></button>` : ''}</div>`}</td>` : ''}
   </tr>`;
-  })) : `<tr><td colspan="9" class="py-8 text-center text-slate-500">${esc(t('noCards'))}</td></tr>`;
+  })) : `<tr><td colspan="9" class="py-10 text-center text-slate-500">${cardsCache.length ? `${esc(t('noMatch'))} <button type="button" onclick="clearLcFilters()" class="font-bold text-massar-teal hover:underline">${esc(t('clearFilters'))}</button>` : esc(t('noCards'))}</td></tr>`;
   const slot = document.getElementById('cardsMoreSlot');
   if (slot) slot.innerHTML = moreButton('cardsBody', list.length);
 }
@@ -824,13 +901,13 @@ async function exportPdf(elementId, filename, rows) {
 /** Legal texts open their PDF; international standards open their definition. */
 function referencesHtml({ compact = false } = {}) {
   const refs = t('refs');
-  const laws = refs.filter(r => r.kind === 'law');
+  const laws = refs.map((r, i) => ({ ...r, i })).filter(r => r.kind === 'law');
   const isos = refs.map((r, i) => ({ ...r, i })).filter(r => r.kind === 'iso');
   const card = 'bg-white rounded-2xl border border-massar-border p-4 sm:p-5 shadow-xs hover:border-massar-teal transition-colors';
   return `
     <h2 class="text-base font-extrabold text-massar-navy flex items-center gap-2"><i class="fa-solid fa-scale-balanced text-massar-teal"></i>${esc(t('refLegal'))}</h2>
     <div class="grid grid-cols-1 ${compact ? '' : 'md:grid-cols-3'} gap-4">
-      ${laws.map(r => `<a href="${esc(r.pdf)}" target="_blank" rel="noopener" class="${card} block group">
+      ${laws.map(r => `<a data-ref="${r.i}" href="${esc(r.pdf)}" target="_blank" rel="noopener" class="${card} block group">
         <div class="flex items-center justify-between gap-2 mb-2"><span class="px-3 py-1 rounded-lg bg-massar-navy text-white text-xs font-extrabold">${esc(r.code)}</span><span class="text-xs font-semibold text-massar-teal">${esc(r.date)}</span></div>
         <h3 class="text-sm font-extrabold text-massar-navy group-hover:text-massar-teal">${esc(r.title)}</h3>
         ${compact ? '' : `<p class="text-xs text-slate-600 leading-relaxed mt-2">${esc(r.scope)}</p>`}
@@ -839,7 +916,7 @@ function referencesHtml({ compact = false } = {}) {
     </div>
     <h2 class="text-base font-extrabold text-massar-navy flex items-center gap-2 pt-2"><i class="fa-solid fa-globe text-massar-teal"></i>${esc(t('refStandards'))}</h2>
     <div class="grid grid-cols-1 ${compact ? '' : 'md:grid-cols-2'} gap-4">
-      ${isos.map(r => `<button type="button" onclick="showStandard(${r.i})" class="${card} text-start w-full group">
+      ${isos.map(r => `<button data-ref="${r.i}" type="button" onclick="showStandard(${r.i})" class="${card} text-start w-full group">
         <div class="flex items-center justify-between gap-2 mb-2"><span class="px-3 py-1 rounded-lg bg-massar-teal text-white text-xs font-extrabold font-latin">${esc(r.code)}</span><span class="text-xs font-semibold text-massar-teal">${esc(r.date)}</span></div>
         <h3 class="text-sm font-extrabold text-massar-navy group-hover:text-massar-teal">${esc(r.title)}</h3>
         <span class="inline-flex items-center gap-1.5 mt-3 text-xs font-bold text-massar-teal"><i class="fa-solid fa-book-open"></i>${esc(t('seeDefinition'))}</span>
@@ -887,7 +964,7 @@ async function renderGuide() {
     <div class="bg-white rounded-2xl border border-massar-border p-5 sm:p-6 shadow-xs">
       <h2 class="text-base font-extrabold text-massar-navy mb-4 flex items-center gap-2"><i class="fa-solid fa-spell-check text-massar-teal"></i><span>${esc(t('glossTitle'))}</span></h2>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        ${t('glossary').map(g => `<div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80"><div class="text-sm font-extrabold text-massar-navy">${esc(g.term)}</div><p class="text-xs text-slate-600 mt-1 leading-relaxed">${esc(g.def)}</p></div>`).join('')}
+        ${t('glossary').map((g, gi) => `<div data-term="${gi}" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80"><div class="text-sm font-extrabold text-massar-navy">${esc(g.term)}</div><p class="text-xs text-slate-600 mt-1 leading-relaxed">${esc(g.def)}</p></div>`).join('')}
       </div>
     </div>
     <div class="bg-white rounded-2xl border border-massar-border p-5 sm:p-6 shadow-xs">

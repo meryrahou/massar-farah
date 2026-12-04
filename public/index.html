@@ -71,8 +71,10 @@
     .bell-ring { animation: bellRing .9s ease-in-out; transform-origin: 50% 2px; display: inline-block; }
     @keyframes flashRing { 0%, 40% { box-shadow: 0 0 0 3px rgba(31, 163, 166, .65); background-color: rgba(31, 163, 166, .14); } 100% { box-shadow: 0 0 0 0 rgba(31, 163, 166, 0); } }
     @keyframes flashCell { 0%, 40% { background-color: rgba(31, 163, 166, .18); } 100% { background-color: transparent; } }
-    div.flash-target { animation: flashRing 3s ease-out; }
+    .flash-target:not(tr) { animation: flashRing 3s ease-out; }
     tr.flash-target > td { animation: flashCell 3s ease-out; }
+    .kbd { font-family: ui-monospace, monospace; font-size: 9px; padding: 0 4px; border: 1px solid #cbd5e1; border-bottom-width: 2px; border-radius: 4px; background: #fff; color: #475569; }
+    html.dark .kbd { background: #1e293b; border-color: #475569; color: #cbd5e1; }
     /* Dropdowns: one consistent look in every browser (same height as text fields, arrow on the reading-end side) */
     select:not(#langSwitcher) {
       -webkit-appearance: none; -moz-appearance: none; appearance: none;
@@ -118,7 +120,7 @@
         <div class="relative flex items-center">
           <i class="fa-solid fa-magnifying-glass text-slate-400 absolute rtl:right-3.5 ltr:left-3.5 text-sm pointer-events-none"></i>
           <input id="globalSearchInput" type="text" autocomplete="off"
-            oninput="handleGlobalSearch(this.value)" onfocus="handleGlobalSearch(this.value)"
+            oninput="handleGlobalSearch(this.value)" onfocus="handleGlobalSearch(this.value)" onkeydown="searchKey(event)"
             class="w-full bg-slate-100/80 hover:bg-slate-100 focus:bg-white border border-slate-200 focus:border-massar-teal rounded-xl py-2 rtl:pr-10 rtl:pl-4 ltr:pl-10 ltr:pr-4 text-xs sm:text-sm text-slate-800 placeholder-slate-400 transition-all focus:outline-none focus:ring-2 focus:ring-massar-teal/20"
             data-i18n-placeholder="searchPlaceholder" />
           <button id="clearSearchBtn" onclick="clearGlobalSearch()" class="hidden absolute rtl:left-3 ltr:right-3 text-slate-400 hover:text-slate-600 text-xs"><i class="fa-solid fa-xmark"></i></button>

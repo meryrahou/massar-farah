@@ -428,13 +428,13 @@ router.get('/search', (req, res) => {
   const has = (...vals) => vals.some(v => String(v || '').toLowerCase().includes(q));
   const results = [];
   enrichedCards(inst(req), req.user).forEach(c => {
-    if (has(c.ref_code, c.subject, c.unit_name, c.location)) results.push({ type: 'card', title: `${c.ref_code} — ${c.subject}`, sub: c.unit_name, view: 'lifecycle', status: c.status });
+    if (has(c.ref_code, c.subject, c.unit_name, c.location)) results.push({ type: 'card', id: c.id, title: `${c.ref_code} — ${c.subject}`, sub: c.unit_name, view: 'lifecycle', status: c.status });
   });
   visibleRules(inst(req), req.user).forEach(r => {
-    if (has(r.code, r.title, r.description)) results.push({ type: 'rule', title: `${r.code} — ${r.title}`, sub: `${r.current_years}+${r.intermediate_years}`, view: 'tgda', disp: r.disposition });
+    if (has(r.code, r.title, r.description)) results.push({ type: 'rule', id: r.id, title: `${r.code} — ${r.title}`, sub: `${r.current_years}+${r.intermediate_years}`, view: 'tgda', disp: r.disposition });
   });
   all('SELECT * FROM org_units WHERE institution_id = ?', inst(req)).forEach(u => {
-    if (has(u.code, u.name, u.correspondent)) results.push({ type: 'unit', title: `${u.name} (${u.code})`, sub: u.correspondent || '', view: 'structure' });
+    if (has(u.code, u.name, u.correspondent)) results.push({ type: 'unit', id: u.id, title: `${u.name} (${u.code})`, sub: u.correspondent || '', view: 'structure' });
   });
   res.json({ results: results.slice(0, 30), q });
 });

@@ -297,7 +297,7 @@ function resetSessionState() {
   panel.classList.add('hidden');
   document.getElementById('moduleContainer').innerHTML = '';
   if (typeof unitsCache !== 'undefined') { unitsCache = []; rulesCache = []; cardsCache = []; usersCache = []; workflowCache = []; reportRows = []; }
-  if (typeof lcFilter !== 'undefined') Object.assign(lcFilter, { status: '', unit: '', q: '' });
+  if (typeof lcFilter !== 'undefined') Object.assign(lcFilter, { status: '', unit: '', q: '', phase: '', disp: '', sort: { key: '', dir: 'asc' } });
   if (typeof rpFilter !== 'undefined') rpFilter.alertsOnly = false;
   if (typeof adminData !== 'undefined') { adminData = null; adminTab = 'requests'; }
 }
@@ -375,32 +375,100 @@ async function refreshMe() {
 
 // ---------------------------------------------------------------- search (logged in only)
 let searchTimer = null;
+const SEARCH_ORDER = ['card', 'rule', 'unit', 'ref', 'term'];
+const SEARCH_ICON = { card: 'fa-folder-open', rule: 'fa-table-list', unit: 'fa-sitemap', ref: 'fa-scale-balanced', term: 'fa-book' };
+/** Escape, then wrap every occurrence of the query in <mark>. */
+function highlight(text, q) {
+  const safe = esc(text);
+  if (!q) return safe;
+  const rx = new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+  return safe.replace(rx, m => `<mark class="bg-amber-200/80 text-inherit rounded px-0.5">${m}</mark>`);
+}
 function handleGlobalSearch(query) {
   const box = document.getElementById('globalSearchResults');
   const clearBtn = document.getElementById('clearSearchBtn');
   const q = (query || '').trim();
   clearBtn.classList.toggle('hidden', !q);
-  if (!S.me || isSuper() || q.length < 2) { box.classList.add('hidden'); return; }
+  if (!S.me || isSuper() || q.length < 2) { box.classList.add('hidden'); S.searchResults = []; return; }
   clearTimeout(searchTimer);
   searchTimer = setTimeout(async () => {
     try {
       const { results } = await api('GET', `/api/app/search?q=${encodeURIComponent(q)}`);
+      if (document.getElementById('globalSearchInput').value.trim() !== q) return;   // typed further meanwhile
       const ql = q.toLowerCase();
       const has = (...v) => v.some(x => String(x || '').toLowerCase().includes(ql));
-      t('refs').forEach(r => { if (has(r.code, r.title, r.scope)) results.push({ type: 'ref', title: `${r.code} — ${r.title}`, sub: r.date, view: 'references' }); });
-      t('glossary').forEach(g => { if (has(g.term, g.def)) results.push({ type: 'term', title: g.term, sub: g.def.slice(0, 90) + (g.def.length > 90 ? '…' : ''), view: 'guide' }); });
+      t('refs').forEach((r, i) => { if (has(r.code, r.title, r.scope)) results.push({ type: 'ref', id: i, title: `${r.code} — ${r.title}`, sub: r.date, view: 'references' }); });
+      t('glossary').forEach((g, i) => { if (has(g.term, g.def)) results.push({ type: 'term', id: i, title: g.term, sub: g.def.slice(0, 90) + (g.def.length > 90 ? '…' : ''), view: 'guide' }); });
+      results.sort((a, b) => SEARCH_ORDER.indexOf(a.type) - SEARCH_ORDER.indexOf(b.type));
+      S.searchResults = results;
+      S.searchIndex = results.length ? 0 : -1;
       box.classList.remove('hidden');
-      if (!results.length) { box.innerHTML = `<div class="p-4 text-center text-xs text-slate-500">${esc(t('noResults', { q }))}</div>`; return; }
-      box.innerHTML = results.map(m => `
-        <button onclick="selectSearchResult('${m.view}')" class="w-full text-start p-2.5 hover:bg-massar-bg rounded-xl flex items-center justify-between gap-2 transition-colors border-b border-slate-100 last:border-none">
-          <div><div class="text-xs font-bold text-massar-navy">${esc(m.title)}</div>
-          <div class="text-[11px] text-slate-500">${esc(m.type === 'rule' ? `${m.sub} — ${t('disp_' + m.disp)}` : m.type === 'card' ? `${m.sub} • ${t('status_' + m.status)}` : m.sub)}</div></div>
-          <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-massar-tealSoft text-massar-teal shrink-0">${esc(t('st_' + m.type))}</span>
-        </button>`).join('');
+      if (!results.length) { box.innerHTML = `<div class="p-5 text-center text-xs text-slate-500"><i class="fa-solid fa-magnifying-glass text-slate-300 text-lg block mb-2"></i>${esc(t('noResults', { q }))}</div>`; return; }
+      let html = '';
+      results.forEach((m, i) => {
+        if (!i || results[i - 1].type !== m.type) {
+          const n = results.filter(x => x.type === m.type).length;
+          html += `<div class="px-2.5 pt-2.5 pb-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wide flex items-center gap-1.5"><i class="fa-solid ${SEARCH_ICON[m.type]}"></i>${esc(t('st_' + m.type))} <span class="font-latin">(${n})</span></div>`;
+        }
+        const sub = m.type === 'rule' ? `${m.sub} — ${t('disp_' + m.disp)}` : m.sub;
+        html += `<button type="button" data-si="${i}" onclick="selectSearchResult(${i})" onmousemove="setSearchIndex(${i})" class="search-item w-full text-start px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 transition-colors">
+          <div class="min-w-0"><div class="text-xs font-bold text-massar-navy truncate">${highlight(m.title, q)}</div>
+          <div class="text-[11px] text-slate-500 truncate">${highlight(sub, q)}</div></div>
+          ${m.type === 'card' ? statusPill(m.status) : '<i class="fa-solid fa-arrow-turn-down rtl:-scale-x-100 text-[10px] text-slate-300 shrink-0"></i>'}
+        </button>`;
+      });
+      html += `<div class="px-2.5 pt-2 pb-1 mt-1 border-t border-slate-100 text-[10px] text-slate-400 flex items-center gap-3">
+        <span><kbd class="kbd">↑</kbd> <kbd class="kbd">↓</kbd> ${esc(t('kbMove'))}</span><span><kbd class="kbd">Enter</kbd> ${esc(t('kbOpen'))}</span><span><kbd class="kbd">Esc</kbd> ${esc(t('kbClose'))}</span></div>`;
+      box.innerHTML = html;
+      paintSearchIndex();
     } catch (_) { /* ignore */ }
   }, 180);
 }
-function selectSearchResult(view) { clearGlobalSearch(); navigateTo(view); }
+function statusPill(status) {
+  const tone = { active: 'bg-emerald-50 text-emerald-700 border-emerald-200', near: 'bg-sky-50 text-sky-700 border-sky-200', due: 'bg-amber-50 text-amber-800 border-amber-300', overdue: 'bg-rose-50 text-rose-700 border-rose-200', done: 'bg-slate-100 text-slate-700 border-slate-300' }[status] || '';
+  return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap ${tone}">${esc(t('status_' + status))}</span>`;
+}
+function setSearchIndex(i) { if (S.searchIndex !== i) { S.searchIndex = i; paintSearchIndex(false); } }
+function paintSearchIndex(scroll = true) {
+  document.querySelectorAll('#globalSearchResults .search-item').forEach(el => {
+    const on = Number(el.dataset.si) === S.searchIndex;
+    el.classList.toggle('bg-massar-tealSoft', on);
+    if (on && scroll) el.scrollIntoView({ block: 'nearest' });
+  });
+}
+function searchKey(e) {
+  const list = S.searchResults || [];
+  const open = !document.getElementById('globalSearchResults').classList.contains('hidden');
+  if (e.key === 'Escape') { clearGlobalSearch(); e.target.blur(); return; }
+  if (!open || !list.length) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    S.searchIndex = (S.searchIndex + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length;
+    paintSearchIndex();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    selectSearchResult(Math.max(0, S.searchIndex));
+  }
+}
+/** Open the exact item a search result is about: the page, scrolled to the row, highlighted. */
+async function selectSearchResult(i) {
+  const m = (S.searchResults || [])[i];
+  clearGlobalSearch();
+  document.getElementById('globalSearchInput').blur();
+  if (!m) return;
+  if (m.type === 'card') { await goToCard(m.id); return; }
+  await navigateTo(m.view);
+  const sel = { rule: `[data-rule="${m.id}"]`, unit: `[data-unit="${m.id}"]`, ref: `[data-ref="${m.id}"]`, term: `[data-term="${m.id}"]` }[m.type];
+  if (sel) revealAndFlash(sel);
+}
+// Ctrl/⌘ + K focuses the search from anywhere
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && S.me && !isSuper()) {
+    e.preventDefault();
+    const input = document.getElementById('globalSearchInput');
+    input.focus(); input.select();
+  }
+});
 function clearGlobalSearch() {
   document.getElementById('globalSearchInput').value = '';
   document.getElementById('globalSearchResults').classList.add('hidden');
@@ -509,7 +577,7 @@ async function goToCard(id, inWorkflow = false) {
     await navigateTo('workflow');
     if (revealAndFlash(`[data-card="${id}"]`, true)) return true;
   }
-  if (typeof lcFilter !== 'undefined') Object.assign(lcFilter, { status: '', unit: '', q: '' });
+  if (typeof lcFilter !== 'undefined') Object.assign(lcFilter, { status: '', unit: '', q: '', phase: '', disp: '' });
   await navigateTo('lifecycle');
   return revealAndFlash(`[data-card="${id}"]`);
 }
