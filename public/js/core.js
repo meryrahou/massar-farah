@@ -432,7 +432,7 @@ function handleGlobalSearch(query) {
       if (document.getElementById('globalSearchInput').value.trim() !== q) return;   // typed further meanwhile
       const ql = q.toLowerCase();
       const has = (...v) => v.some(x => String(x || '').toLowerCase().includes(ql));
-      t('refs').forEach((r, i) => { if (has(r.code, r.title, r.scope)) results.push({ type: 'ref', id: i, title: `${r.code} — ${r.title}`, sub: r.date, view: 'references' }); });
+      t('refs').forEach((r, i) => { if (has(r.code, r.title, r.scope, r.def, ...(r.full || []).map(b => b.p))) results.push({ type: 'ref', id: i, title: `${r.code} — ${r.title}`, sub: r.date, view: 'references' }); });
       t('glossary').forEach((g, i) => { if (has(g.term, g.def)) results.push({ type: 'term', id: i, title: g.term, sub: g.def.slice(0, 90) + (g.def.length > 90 ? '…' : ''), view: 'guide' }); });
       results.sort((a, b) => SEARCH_ORDER.indexOf(a.type) - SEARCH_ORDER.indexOf(b.type));
       S.searchResults = results;

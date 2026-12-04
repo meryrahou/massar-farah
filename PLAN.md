@@ -63,14 +63,14 @@ Le Kiosque, activated after payment (CCP / cheque / bank transfer).
 
 ## Round 4 (owner's review, 3 Dec 2026)
 31. [x] Translation audit: no term left in another language or transliterated (Le Kiosque → الكشك / The Kiosk, Le guide pratique → الدليل التطبيقي / Practical Guide, TGDA, CCP…); rendered pages scanned in AR/FR/EN
-32. [x] References: Law 88-09, Circular 37 + annex, Presidential Decree 21-121 open their PDF; ISO 15489 / 30300 open a definition (owner will send final texts); also inside the practical guide
+32. [x] References: Law 88-09, Circular 37 + annex, Presidential Decree 21-121 open their PDF; ISO 15489 / 30300 open a definition (owner's texts added in round 7, #67); also inside the practical guide
 33. [x] «مخطط التصنيف» / Plan de classement / Classification scheme everywhere; directions blue, services green, tree view
 34. [x] Practical guide: 3 steps (plan de classement → rubriques du tableau de gestion → enregistrement du tableau)
 35. [x] Dashboard: «مسار حياة الوثيقة» / Cycle de vie du document (nothing else changed)
 36. [x] Schedule access: archivists + first responsible see all; each direction/service only its part (server-enforced)
 37. [x] Excel: import (CNAC format tested: 29 plan elements, 116 rules, all linked) and generation; AI mention updated
 38. [x] Lifecycle page: upload-ban banner removed
-39. [ ] Owner to send: ISO 15489 / ISO 30300 definition texts
+39. [x] ISO 15489 / ISO 30300 definition texts (received 4 Dec 2026; AR original, FR/EN translations)
 
 ## Round 5 — visual review & notifications (4 Dec 2026)
 40. [x] Visual review of every page (AR/FR/EN, light/dark, pop-up forms) with automated checks (overflow, clipped
@@ -123,9 +123,10 @@ Le Kiosque, activated after payment (CCP / cheque / bank transfer).
 65. [x] Show / hide password on every password field; tests: API 26, browser 11
 66. [x] Email through the platform's Gmail (Google Apps Script relay) — Brevo put the new account under review;
     relay script + secret, priority over Brevo, tests with the real script (API tests: 33)
+67. [x] ISO 15489 and ISO 30300 definitions (owner's text, with FR/EN translations): summary on the card, full text
+    and the standard's parts in the definition window; searchable
 
 ## Still open
-- Owner to send: ISO 15489 / ISO 30300 definition texts (#39)
 - Owner to provide: CCP account, invoice company details, VAT; email service (Brevo) in her name (#30)
 - Open decision: optional AI assistance (#21)
 - Cards approved or edited before 4 Dec 2026 are matched to their history by reference code; if such a code was

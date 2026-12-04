@@ -1290,9 +1290,13 @@ function referencesHtml({ compact = false } = {}) {
 function showStandard(i) {
   const r = t('refs')[i];
   if (!r) return;
+  const parts = list => `<ul class="my-3 space-y-1.5">${list.map(([code, title]) => `<li class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-baseline gap-x-2 gap-y-0.5" dir="ltr">
+    <span class="px-2 py-0.5 rounded-md bg-massar-teal text-white text-[11px] font-extrabold font-latin shrink-0">${esc(code)}</span><span class="text-xs text-slate-700 font-latin">${esc(title)}</span></li>`).join('')}</ul>`;
+  const body = (r.full || []).map(b => `${b.p ? `<p class="text-sm text-slate-700 leading-loose">${esc(b.p)}</p>` : ''}${b.h ? `<p class="text-sm font-bold text-massar-navy">${esc(b.h)}</p>` : ''}${b.parts ? parts(b.parts) : ''}`).join('');
   openModal(`${modalHeader(`<span class="font-latin">${esc(r.code)}</span> — ${esc(r.title)}`, esc(r.date))}
-    <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">${esc(r.def)}</p>
-    <div class="flex justify-end pt-4"><button onclick="closeModal()" class="px-5 py-2 rounded-xl bg-massar-navy text-white text-xs font-bold">${esc(t('close'))}</button></div>`);
+    <div class="p-3.5 rounded-xl bg-massar-tealSoft/60 border border-massar-teal/30 text-sm text-massar-navy font-semibold leading-relaxed">${esc(r.def)}</div>
+    ${body ? `<div class="mt-4 space-y-3">${body}</div>` : ''}
+    <div class="flex justify-end pt-4"><button onclick="closeModal()" class="px-5 py-2 rounded-xl bg-massar-navy text-white text-xs font-bold">${esc(t('close'))}</button></div>`, true);
 }
 
 /** The 3 steps of the practical guide. */

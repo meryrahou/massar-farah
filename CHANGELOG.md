@@ -11,6 +11,9 @@ Requirements and work rounds: [`PLAN.md`](PLAN.md).
   plan (HTTPS). Settings: `GMAIL_SCRIPT_URL`, `GMAIL_SCRIPT_SECRET`; used first when set. A shared secret protects the
   relay; the daily Gmail limit and a wrong secret are reported in Console → Sent emails.
 - Replies to MASSAR emails go to the public contact address.
+- **ISO 15489 and ISO 30300 definitions** (provided by the owner in Arabic, translated to French and English): a summary
+  on the reference card, the full text with the list of the standard's parts in the definition window; the global
+  search also finds words inside the definitions.
 
 ## 2026-12-04 — Platform admin pages, contact, password visibility
 
