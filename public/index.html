@@ -63,6 +63,16 @@
     .pdf-mode .no-pdf { display: none !important; }
     .pdf-mode { width: 1040px !important; box-sizing: border-box; }
     [x-cloak] { display: none !important; }
+    /* Dropdowns: one consistent look in every browser (same height as text fields, arrow on the reading-end side) */
+    select:not(#langSwitcher) {
+      -webkit-appearance: none; -moz-appearance: none; appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-size: 1rem 1rem; background-position: right .7rem center;
+      padding-right: 2.25rem !important; line-height: 1.25rem; cursor: pointer; text-overflow: ellipsis;
+    }
+    [dir="rtl"] select:not(#langSwitcher) { background-position: left .7rem center; padding-left: 2.25rem !important; padding-right: .75rem !important; }
+    select:not(#langSwitcher):disabled { cursor: not-allowed; opacity: .7; }
+    html.dark select:not(#langSwitcher) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E"); }
   </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-massar-teal selection:text-white">
