@@ -2,6 +2,24 @@
   "name": "massar",
   "version": "1.0.0",
   "description": "MASSAR — gouvernance des Tableaux de Gestion des Documents d'Activité (TGDA)",
+  "homepage": "https://massar-f94f.onrender.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/meryrahou/massar-farah.git"
+  },
+  "keywords": [
+    "records-management",
+    "archives",
+    "retention-schedule",
+    "tgda",
+    "algeria",
+    "multi-tenant",
+    "express",
+    "sqlite",
+    "turso",
+    "i18n",
+    "rtl"
+  ],
   "main": "server/index.js",
   "type": "commonjs",
   "private": true,

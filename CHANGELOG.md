@@ -1,0 +1,59 @@
+# Changelog
+
+All notable changes to MASSAR, newest first. Live: https://massar-f94f.onrender.com ·
+Requirements and work rounds: [`PLAN.md`](PLAN.md).
+
+## 2026-12-04 — Navigation, approval workflow, notifications
+
+### Added
+- **Card detail panel** — opens from any card (lifecycle list, approval queue, dashboard, search, notifications,
+  `#/lifecycle/card/<id>` links): lifecycle steps and formula, final approval record, rule and producing unit
+  (each opens its row), location, author, full history from the audit trail; approve / edit / delete / copy link
+  according to permissions. `GET /api/app/cards/:id`.
+- **Batch approval** — select several due cards (or all due cards, per disposition) and approve them under one
+  official record (PV); grouped confirmation, warning when dispositions differ, skipped cards reported.
+  `POST /api/app/workflow/approve-batch`.
+- **Audit trail filters** — text, user, category, date range, count; “load more” and CSV export follow the filters;
+  rows open the card they concern. `GET /api/app/audit` filters + `GET /api/app/audit/facets`.
+- **Getting-started checklist** on the dashboard of a new institution (scheme → correspondents → rules → linking →
+  first card → team), with live progress; can be hidden and shown again from the Practical Guide.
+- **Search opens the exact item** — cards, rules, classification elements, legal texts, glossary terms; grouped,
+  highlighted results; keyboard navigation; Ctrl/⌘ + K.
+- **Clickable dashboard** — counters, lifecycle bars and total open the filtered lifecycle list.
+- **Lifecycle list** — sortable columns, phase and disposition filters, removable filter chips, “x of N”.
+- **Notifications** — Deadlines / Activity tabs, status chips, “show card” and “approve” actions, “new” dots,
+  mark all as read, ring on arrival, relative times; approving a card notifies its author, the archive director
+  and the archivists; the platform-admin bell jumps to the request or institution.
+- **“Show more”** on long lists and tables (20 at a time, “show all”); print and PDF stay complete.
+
+### Changed
+- The bell badge counts only what is new since the last look.
+- Hosted demo reloads itself once when `server/demo-data.js` changes (`VERSION`).
+- HTML / JS / CSS are revalidated on every visit, so a deploy is visible immediately.
+- Card audit entries record the card id (history survives a change of reference code).
+- README rewritten with screenshots; this changelog added.
+
+### Fixed
+- Visual review (AR/FR/EN, light/dark): page buttons on one line, aligned form fields, file codes and badges
+  never split, consistent filter heights, sidebar badge, header width in French, placeholders with ellipsis,
+  dark-mode icon rings.
+- No “notifications blocked” warning at every login.
+- The dashboard no longer resets the bell badge to the total.
+
+## 2026-12-03 — Owner review
+- Translation audit: no term left in another language or transliterated (Le Kiosque → الكشك / The Kiosk, …).
+- «مخطط التصنيف» / plan de classement / classification scheme everywhere; directions blue, services green, tree view.
+- Legal references open their PDF (Law 88-09, Circular 37 + annex, Decree 21-121); ISO 15489 / 30300 definitions.
+- Practical guide in three steps; «مسار حياة الوثيقة» on the dashboard.
+- Schedule access by role: archivists and first responsible see everything, each direction / service its own part.
+- Excel import (CNAC format: 29 plan elements, 116 rules, all linked) and Excel generation of the schedule.
+- Realistic, much larger demo institution (22 elements, 40 rules, 107 cards, a demo team for each role).
+- Dropdowns styled the same in every browser.
+
+## 2026-11-30 — First release
+- Full platform: multi-tenant institutions, classification scheme, retention schedule, metadata-only record cards,
+  deterministic due-date engine, approval workflow, tamper-proof audit log, reports (CSV / PDF / print).
+- Accounts and roles, activation requests, platform console, subscriptions with read-only mode when expired.
+- Weekly summary (email, desktop push, in-app); Arabic / French / English; light / dark theme.
+- Proforma invoice PDF (Arabic + French/English), demo reset, share mode, one-command launcher, Codespaces.
+- Free hosting on Render + Turso, Sunday summary via GitHub Actions; email via Brevo or SMTP, or off.

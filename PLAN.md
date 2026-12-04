@@ -48,7 +48,7 @@ Le Kiosque, activated after payment (CCP / cheque / bank transfer).
     - unit merge (دمج), recorded in the structure history
     - in-app renewal reminder (≤ 60 days before expiry) for the institution admin
     - operations report (audit log export, CSV)
-21. [ ] Open decisions for the owner: optional AI assistance (doc: «ممكن / يمكن دمج»); Excel template import of TGDA (doc 1 allows, doc 2 forbids)
+21. [ ] Open decision for the owner: optional AI assistance (doc: «ممكن / يمكن دمج»). *(Excel import of the TGDA: decided and done in round 4, #37.)*
 
 ## Round 3 (sharing, hosting, polish)
 22. [x] Users: platform admin manages users of any institution; "Set password" everywhere (works without email)
@@ -71,3 +71,43 @@ Le Kiosque, activated after payment (CCP / cheque / bank transfer).
 37. [x] Excel: import (CNAC format tested: 29 plan elements, 116 rules, all linked) and generation; AI mention updated
 38. [x] Lifecycle page: upload-ban banner removed
 39. [ ] Owner to send: ISO 15489 / ISO 30300 definition texts
+
+## Round 5 — visual review & notifications (4 Dec 2026)
+40. [x] Visual review of every page (AR/FR/EN, light/dark, pop-up forms) with automated checks (overflow, clipped
+    text, control heights, dark-mode contrast): one-line page buttons, aligned form fields, file codes and badges
+    never split, consistent filter heights, sidebar badge, placeholders with ellipsis, “formules du Kiosque”
+41. [x] No “notifications blocked” warning at every login (silent sync; the status stays in Settings)
+42. [x] Long lists and tables show 20 rows, then “show more” / “show all” (lifecycle, classification table and
+    history, TGDA table and rule log, approval queue, dashboard alerts, report); print and PDF always complete
+43. [x] Hosted demo reloads itself once when `demo-data.js` changes (`VERSION`); HTML/JS/CSS revalidated on every
+    visit so deploys are visible at once
+44. [x] Notifications rebuilt: Deadlines / Activity tabs, status filter chips, “show card” and “approve” actions,
+    badge counts only what is new, “mark all as read”, ring on arrival, relative times; every item opens the
+    exact card (scrolls to it past a “show more” cut and highlights it); platform-admin bell jumps to the request
+    or institution; `#/lifecycle/card/<id>` links (push notifications, pasted URLs)
+45. [x] Approving a card notifies its author, the archive director and the archivists
+46. [x] Fix: the dashboard no longer resets the bell badge to the total
+
+## Round 6 — navigation & approval workflow (4 Dec 2026)
+47. [x] Search opens the exact item (card, rule, classification element, legal text, glossary term); results
+    grouped and highlighted; ↑ ↓ Enter Esc; Ctrl/⌘ + K
+48. [x] Clickable dashboard: counters, lifecycle bars and total open the filtered lifecycle list; alerts open the card
+49. [x] Lifecycle list: sortable columns, phase and disposition filters, filter chips, “x of N”, no-match state
+50. [x] Card detail panel: lifecycle steps and formula, approval record, rule / unit links, author, full history
+    (audit entries now carry the card id), edit / approve / delete / copy link by permission, scope enforced (403)
+51. [x] Batch approval: select due cards (or all, per disposition), one record reference (PV), grouped confirmation,
+    skipped cards reported, one audit entry per card + batch entry, one notification per person
+52. [x] Audit trail filters: text, user, category, date range, count, “load more” and CSV export follow the filters,
+    rows open their card
+53. [x] Getting-started checklist for new institutions (scheme → correspondents → rules → linking → first card → team),
+    live progress, hide / show again from the guide
+54. [x] Every feature tested end to end in a browser (AR/FR/EN, light/dark, roles and scopes), re-tested for
+    regressions, and verified on the live site
+55. [x] README rewritten (live link, screenshots, features), CHANGELOG added
+
+## Still open
+- Owner to send: ISO 15489 / ISO 30300 definition texts (#39)
+- Owner to provide: CCP account, invoice company details, VAT; email service (Brevo) in her name (#30)
+- Open decision: optional AI assistance (#21)
+- Cards approved or edited before 4 Dec 2026 are matched to their history by reference code; if such a code was
+  renamed earlier, those older entries do not appear in the card panel
