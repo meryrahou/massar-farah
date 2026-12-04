@@ -98,6 +98,7 @@ async function renderDashboard() {
       </div>
     </div>
 
+    ${setupChecklistHtml(d.setup)}
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
       <button type="button" onclick="openLifecycleWith({ status: 'active' })" title="${esc(t('openFiltered'))}" class="text-start bg-white rounded-2xl border border-massar-border p-5 shadow-xs flex items-center justify-between hover:shadow-md hover:-translate-y-0.5 hover:border-massar-teal transition-all">
         <div><div class="text-xs font-bold text-slate-500">${esc(t('kpiActive'))}</div><div class="text-3xl font-extrabold text-massar-navy mt-1">${d.kpis.active}</div><div class="text-[11px] text-emerald-600 font-semibold mt-1">${esc(t('kpiActiveSub'))}</div></div>
@@ -484,6 +485,70 @@ const LC_COLS = [
   { key: 'location', label: 'th_location', get: c => c.location || '' },
   { key: 'status', label: 'th_stageStatus', get: c => URGENCY[c.status], num: true, center: true },
 ];
+// ---- getting-started checklist (dashboard, archive director and archivists)
+const setupKey = () => `massar_setup_hidden_${S.me.institution?.id}`;
+function setupHidden() { try { return localStorage.getItem(setupKey()) === '1'; } catch (_) { return false; } }
+function hideSetupChecklist() {
+  try { localStorage.setItem(setupKey(), '1'); } catch (_) { /* ignore */ }
+  const el = document.getElementById('setupChecklist');
+  if (el) { el.style.transition = 'opacity .2s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 200); }
+  showToast(t('suHidden'), 'info');
+}
+function showSetupChecklist() {
+  try { localStorage.removeItem(setupKey()); } catch (_) { /* ignore */ }
+  navigateTo('dashboard');
+}
+function setupSteps(su) {
+  const steps = [
+    { id: 'plan', icon: 'fa-sitemap', done: su.units > 0, detail: t('suPlanDetail', { n: su.units }), action: t('addUnit'), go: "setupGo('structure', 'openUnitModal')" },
+    { id: 'corr', icon: 'fa-user-tie', done: su.units > 0 && su.unitsWithCorrespondent === su.units, detail: t('suCorrDetail', { n: su.unitsWithCorrespondent, m: su.units }), action: t('suCorrAction'), go: "setupGo('structure')" },
+    { id: 'rules', icon: 'fa-table-list', done: su.rules > 0, detail: t('suRulesDetail', { n: su.rules }), action: t('importExcel'), go: "setupGo('tgda', 'openImportExcel')", alt: t('suRulesManual'), altGo: "setupGo('tgda', 'openRuleModal')" },
+    { id: 'link', icon: 'fa-link', done: su.rules > 0 && su.rulesLinked === su.rules, detail: t('suLinkDetail', { n: su.rulesLinked, m: su.rules }), action: t('suLinkAction'), go: "setupGo('tgda')" },
+    { id: 'cards', icon: 'fa-folder-plus', done: su.cards > 0, detail: t('suCardsDetail', { n: su.cards }), action: t('newCard'), go: "setupGo('lifecycle', 'openCardModal')" },
+  ];
+  if (can('users.manage')) steps.push({ id: 'team', icon: 'fa-users', done: su.team > 0, detail: t('suTeamDetail', { n: su.team }), action: t('inviteUser'), go: "setupGo('settings', 'openUserModal')" });
+  return steps;
+}
+/** Open the page of a step, then (when asked) its form. */
+async function setupGo(view, fn) {
+  await navigateTo(view);
+  if (fn && typeof window[fn] === 'function') window[fn]();
+}
+function setupChecklistHtml(su) {
+  if (!su || setupHidden()) return '';
+  const steps = setupSteps(su);
+  const done = steps.filter(x => x.done).length;
+  if (done === steps.length) return '';
+  const next = steps.find(x => !x.done);
+  const writable = subActive() && can('units.write');
+  return `<section id="setupChecklist" class="bg-white rounded-2xl border-2 border-massar-teal/30 p-5 sm:p-6 shadow-xs no-print">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div><h2 class="text-base font-extrabold text-massar-navy flex items-center gap-2"><i class="fa-solid fa-flag-checkered text-massar-teal"></i>${esc(t('suTitle'))}</h2>
+        <p class="text-xs text-slate-500 mt-1">${esc(t('suDesc'))}</p></div>
+      <div class="flex items-center gap-3">
+        <span class="text-xs font-extrabold text-massar-teal">${esc(t('suProgress', { n: done, m: steps.length }))}</span>
+        <button type="button" onclick="hideSetupChecklist()" title="${esc(t('suHide'))}" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    </div>
+    <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mt-4"><div class="h-full bg-massar-teal rounded-full transition-all" style="width:${Math.round((done / steps.length) * 100)}%"></div></div>
+    <ol class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 mt-5">
+      ${steps.map((x, i) => {
+        const isNext = x === next;
+        return `<li data-step="${x.id}" class="p-4 rounded-xl border ${x.done ? 'border-emerald-200 bg-emerald-50/50' : isNext ? 'border-massar-teal bg-massar-tealSoft/40 ring-2 ring-massar-teal/20' : 'border-slate-200 bg-slate-50/60'} flex gap-3">
+          <span class="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-xs font-extrabold ${x.done ? 'bg-emerald-500 text-white' : isNext ? 'bg-massar-teal text-white' : 'bg-white border-2 border-slate-200 text-slate-400'}">${x.done ? '<i class="fa-solid fa-check"></i>' : i + 1}</span>
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-extrabold ${x.done ? 'text-emerald-800' : 'text-massar-navy'} flex items-center gap-1.5"><i class="fa-solid ${x.icon} text-xs opacity-60"></i>${esc(t('su_' + x.id))}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${esc(x.detail)}</div>
+            ${x.done ? `<div class="text-[11px] font-bold text-emerald-700 mt-2"><i class="fa-solid fa-circle-check"></i> ${esc(t('suDone'))}</div>`
+              : writable ? `<div class="flex flex-wrap gap-1.5 mt-2.5">
+                <button type="button" onclick="${x.go}" class="px-3 py-1.5 rounded-lg ${isNext ? 'bg-massar-teal hover:bg-massar-tealLight text-white' : 'bg-white border border-slate-200 hover:border-massar-teal text-massar-navy'} text-[11px] font-bold">${esc(x.action)}</button>
+                ${x.alt ? `<button type="button" onclick="${x.altGo}" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-massar-teal text-massar-navy text-[11px] font-bold">${esc(x.alt)}</button>` : ''}</div>` : ''}
+          </div></li>`;
+      }).join('')}
+    </ol>
+  </section>`;
+}
+
 /** Open one card (dashboard alerts, workflow, lifecycle rows). */
 function openCardFromList(id) { openCardDrawer(id); }
 
@@ -1252,7 +1317,8 @@ async function renderGuide() {
   return `<div class="space-y-6">
     ${pageHeader(t('guideTitle'), t('guideDesc'))}
     <div class="bg-white rounded-2xl border border-massar-border p-5 sm:p-6 shadow-xs">
-      <h2 class="text-base font-extrabold text-massar-navy mb-4 flex items-center gap-2"><i class="fa-solid fa-list-ol text-massar-teal"></i><span>${esc(t('onboardTitle'))}</span></h2>
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4"><h2 class="text-base font-extrabold text-massar-navy flex items-center gap-2"><i class="fa-solid fa-list-ol text-massar-teal"></i><span>${esc(t('onboardTitle'))}</span></h2>
+        ${['admin', 'supervisor'].includes(S.me.user.role) && setupHidden() ? `<button type="button" onclick="showSetupChecklist()" class="text-xs font-bold text-massar-teal hover:underline"><i class="fa-solid fa-list-check"></i> ${esc(t('suShowAgain'))}</button>` : ''}</div>
       ${guideStepsHtml()}
     </div>
     <div class="bg-white rounded-2xl border border-massar-border p-5 sm:p-6 shadow-xs space-y-4">

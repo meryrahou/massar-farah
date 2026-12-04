@@ -49,8 +49,22 @@ router.get('/dashboard', (req, res) => {
       eliminate: phase('done_eliminate'),
     },
     alerts: alertsFor(inst(req), req.user),
+    setup: ['admin', 'supervisor'].includes(req.user.role) ? setupProgress(inst(req), req.user.id) : null,
   });
 });
+
+/** Getting-started progress of an institution (dashboard checklist for the archive team). */
+function setupProgress(institutionId, userId) {
+  const n = (sql, ...a) => get(sql, institutionId, ...a).n;
+  return {
+    units: n('SELECT COUNT(*) AS n FROM org_units WHERE institution_id = ?'),
+    unitsWithCorrespondent: n("SELECT COUNT(*) AS n FROM org_units WHERE institution_id = ? AND TRIM(COALESCE(correspondent, '')) <> ''"),
+    rules: n('SELECT COUNT(*) AS n FROM tgda_rules WHERE institution_id = ?'),
+    rulesLinked: n('SELECT COUNT(*) AS n FROM tgda_rules WHERE institution_id = ? AND unit_id IS NOT NULL'),
+    cards: n('SELECT COUNT(*) AS n FROM cards WHERE institution_id = ?'),
+    team: n('SELECT COUNT(*) AS n FROM users WHERE institution_id = ? AND active = 1 AND id <> ?', userId),
+  };
+}
 
 router.get('/notifications', (req, res) => {
   const alerts = alertsFor(inst(req), req.user);
