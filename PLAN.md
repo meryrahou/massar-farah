@@ -121,6 +121,8 @@ Le Kiosque, activated after payment (CCP / cheque / bank transfer).
 64. [x] Public point of contact (email + phone) editable in Settings and shown on the site, emails and invoice; the
     private notification address is never displayed
 65. [x] Show / hide password on every password field; tests: API 26, browser 11
+66. [x] Email through the platform's Gmail (Google Apps Script relay) — Brevo put the new account under review;
+    relay script + secret, priority over Brevo, tests with the real script (API tests: 33)
 
 ## Still open
 - Owner to send: ISO 15489 / ISO 30300 definition texts (#39)

@@ -3,6 +3,15 @@
 All notable changes to MASSAR, newest first. Live: https://massar-f94f.onrender.com ·
 Requirements and work rounds: [`PLAN.md`](PLAN.md).
 
+## 2026-12-04 — Email through your own Gmail
+
+### Added
+- **Gmail relay**: emails can be sent by the platform's own Gmail account through a small Google Apps Script web app
+  (`docs/gmail-relay.gs`) — free, no third-party account review, about 100 recipients a day, works on Render's free
+  plan (HTTPS). Settings: `GMAIL_SCRIPT_URL`, `GMAIL_SCRIPT_SECRET`; used first when set. A shared secret protects the
+  relay; the daily Gmail limit and a wrong secret are reported in Console → Sent emails.
+- Replies to MASSAR emails go to the public contact address.
+
 ## 2026-12-04 — Platform admin pages, contact, password visibility
 
 ### Added

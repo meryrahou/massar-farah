@@ -199,16 +199,27 @@ requested values → add the two GitHub secrets.
 
 ---
 
-## Email — currently **off**
+## Email
 With no email service configured, nothing is sent: every message is kept in **Console → Sent emails**, the weekly
 summary still appears in the bell, and screens that would rely on email adapt (set passwords directly, “forgot
-password” shows the admin contact, invoices are downloadable).
+password” shows the contact, invoices are downloadable). Every message — sent, failed (with the reason) or only
+recorded — is listed in **Console → Sent emails**.
 
-To turn email on, set **one** of these in Render → Environment (or `.env` locally):
-- **Brevo** (free, 300/day; required on Render's free plan, which blocks SMTP): `BREVO_API_KEY` + `MAIL_FROM`
-  (the sender address verified in Brevo).
-- **SMTP** (own mail server / Gmail app password; local or paid hosting): `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`,
-  `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`.
+To turn email on, set **one** of these in Render → Environment (or `.env` locally); the first one set is used:
+- **Gmail relay** (recommended without a domain; free, ~100 recipients a day, no third-party review): emails are sent
+  by your own Gmail account through a small Google Apps Script, over HTTPS (Render's free plan blocks SMTP).
+  1. Signed in to the sending Gmail: <https://script.google.com> → *New project* → paste
+     [`docs/gmail-relay.gs`](docs/gmail-relay.gs) → put a long random secret in `SECRET` → save.
+  2. Run `testRelay` once (allow the permissions) — you receive a test email.
+  3. *Deploy → New deployment → Web app* — *Execute as: Me*, *Who has access: Anyone* → copy the web app URL.
+  4. Render → Environment: `GMAIL_SCRIPT_URL` = that URL, `GMAIL_SCRIPT_SECRET` = the same secret,
+     `MAIL_FROM` = `MASSAR <your.address@gmail.com>` (the name shown as sender).
+- **Brevo** (free, 300/day; needs Brevo's account approval): `BREVO_API_KEY` + `MAIL_FROM` (sender verified in Brevo).
+- **SMTP** (own mail server; local or paid hosting): `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`,
+  `SMTP_PASS`, `MAIL_FROM`.
+
+Replies to MASSAR emails go to the public contact (Settings → Platform contact). With a domain of your own, a service
+such as Brevo or Resend with the domain authenticated gives the best delivery.
 
 Email wording (AR/FR/EN) is in `server/emails/templates.js`.
 
@@ -225,7 +236,7 @@ Email wording (AR/FR/EN) is in `server/emails/templates.js`.
 | `INVOICE_ISSUER_*`, `INVOICE_VAT_RATE` | company details and VAT on the proforma invoice (empty lines are left out) |
 | `DEMO_ENABLED`, `DEMO_EMAIL`, `DEMO_PASSWORD` | demo institution and its button on the home page |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | cloud database (hosting); without them a local SQLite file is used |
-| `BREVO_API_KEY` / `SMTP_*`, `MAIL_FROM` | email (see above) |
+| `GMAIL_SCRIPT_URL` + `GMAIL_SCRIPT_SECRET` / `BREVO_API_KEY` / `SMTP_*`, `MAIL_FROM` | email (see above) |
 | `CRON_SECRET`, `DIGEST_CRON`, `DIGEST_TZ` | weekly summary trigger and schedule |
 | `APP_URL` | public address used in links (automatic on Render and with the launcher) |
 

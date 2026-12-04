@@ -39,6 +39,10 @@ services:
       # --- email: Render's free plan blocks SMTP, so emails go through Brevo's API ---
       - key: MAIL_FROM                # e.g. MASSAR <you@gmail.com> — the sender verified in Brevo
         sync: false
+      - key: GMAIL_SCRIPT_URL           # Gmail relay web app (docs/gmail-relay.gs) — used first when set
+        sync: false
+      - key: GMAIL_SCRIPT_SECRET        # same secret as in the Google script
+        sync: false
       - key: BREVO_API_KEY
         sync: false
       - key: PAYMENT_CONFIRM_EMAIL    # where payment proofs are sent

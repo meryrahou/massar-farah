@@ -1,9 +1,11 @@
 'use strict';
 /*
- * Email sending — three modes, picked automatically from .env / host settings:
- *  1. BREVO_API_KEY  → Brevo HTTP API (works on hosts that block SMTP, e.g. Render's free plan)
- *  2. SMTP_HOST      → classic SMTP (your own server, Gmail app password, paid hosting)
- *  3. neither        → nothing is sent; messages are kept in the outbox (platform console) and logged
+ * Email sending — four modes, picked automatically from .env / host settings (first one set wins):
+ *  1. GMAIL_SCRIPT_URL → your own Gmail, through a small Google Apps Script web app (docs/gmail-relay.gs):
+ *                        no third-party review, sent from the Gmail account itself, ~100 recipients a day
+ *  2. BREVO_API_KEY    → Brevo HTTP API (works on hosts that block SMTP, e.g. Render's free plan)
+ *  3. SMTP_HOST        → classic SMTP (your own server, Gmail app password, paid hosting)
+ *  4. none             → nothing is sent; messages are kept in the outbox (platform console) and logged
  * Every message is recorded in the outbox with its status.
  */
 const nodemailer = require('nodemailer');
@@ -14,7 +16,9 @@ let transport = null;
 let mode = 'log';
 
 function init() {
-  if (clean(process.env.BREVO_API_KEY)) {
+  if (clean(process.env.GMAIL_SCRIPT_URL)) {
+    mode = 'gmail';
+  } else if (clean(process.env.BREVO_API_KEY)) {
     mode = 'brevo';
   } else if (clean(process.env.SMTP_HOST)) {
     transport = nodemailer.createTransport({
@@ -65,12 +69,41 @@ async function sendViaBrevo({ to, subject, html, text, attachments }) {
   }
 }
 
+/**
+ * Gmail relay: POST the message to the Google Apps Script web app, which sends it with the Gmail account it
+ * belongs to. The shared secret makes sure only this platform can use it.
+ */
+async function sendViaGmailScript({ to, subject, html, text, attachments }) {
+  const url = clean(process.env.GMAIL_SCRIPT_URL);
+  const secret = clean(process.env.GMAIL_SCRIPT_SECRET);
+  if (!/^https:\/\//.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url)) throw new Error('GMAIL_SCRIPT_URL must be the https://script.google.com/… web app link');
+  if (!secret) throw new Error('GMAIL_SCRIPT_SECRET is not set (the same secret as in the Google script)');
+  const sender = parseFrom(process.env.MAIL_FROM || 'MASSAR <x@x>');
+  let replyTo = '';
+  try { replyTo = require('./offers').contactDetails().email; } catch (_) { /* optional */ }
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    redirect: 'follow',                                   // Google answers through a redirect
+    body: JSON.stringify({
+      secret, to, subject, html, text, name: sender.name || 'MASSAR', replyTo,
+      attachments: (attachments || []).map(a => ({ name: a.filename, mimeType: a.contentType || 'application/octet-stream', content: Buffer.from(a.content).toString('base64') })),
+    }),
+  });
+  const raw = await res.text();
+  let data = null;
+  try { data = JSON.parse(raw); } catch (_) { /* not JSON: wrong link or access */ }
+  if (!data) throw new Error(`Gmail relay: unexpected answer (HTTP ${res.status}) — check GMAIL_SCRIPT_URL and that the script is deployed as a web app with access "Anyone"`);
+  if (!data.ok) throw new Error(`Gmail relay: ${data.error || 'refused'}`);
+}
+
 async function sendMail({ to, subject, html, text, attachments }) {
-  if (!mode || (mode !== 'brevo' && !transport)) init();
+  if (!mode || (mode === 'smtp' && !transport) || (mode === 'log' && !transport)) init();
   const from = process.env.MAIL_FROM || 'MASSAR <no-reply@massar.dz>';
   const names = attachments?.length ? attachments.map(a => a.filename).join(', ') : null;
   try {
-    if (mode === 'brevo') await sendViaBrevo({ to, subject, html, text, attachments });
+    if (mode === 'gmail') await sendViaGmailScript({ to, subject, html, text, attachments });
+    else if (mode === 'brevo') await sendViaBrevo({ to, subject, html, text, attachments });
     else await transport.sendMail({ from, to, subject, html, text, attachments });
     run('INSERT INTO email_outbox(to_addr, subject, html, status, attachments) VALUES (?,?,?,?,?)',
       to, subject, html, mode === 'log' ? 'logged' : 'sent', names);
