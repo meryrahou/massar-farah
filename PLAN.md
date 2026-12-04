@@ -59,7 +59,9 @@ Le Kiosque, activated after payment (CCP / cheque / bank transfer).
 27. [x] Free hosting: Render + Turso (libsql replica), Sunday summary via GitHub Actions, at most once per week
 28. [x] Fixes found in production: pasted-token crash, Turso upper-casing a column name ('plan'), Sunday period
 29. [x] Email: Brevo/SMTP support; currently OFF — every screen adapts (direct passwords, admin contact, invoice download)
-30. [ ] Owner to provide: CCP account, invoice company details, VAT; email service (Brevo) in her name when ready
+30. [~] CCP account: set in Console → Kiosk & offers → Payment details. Email: live since 4 Dec 2026 through the
+    platform's Gmail (relay, #66). Still to provide: invoice company details (RC, NIF, NIS, AI, address) and VAT —
+    left as is for now at the owner's request
 
 ## Round 4 (owner's review, 3 Dec 2026)
 31. [x] Translation audit: no term left in another language or transliterated (Le Kiosque → الكشك / The Kiosk, Le guide pratique → الدليل التطبيقي / Practical Guide, TGDA, CCP…); rendered pages scanned in AR/FR/EN
@@ -122,12 +124,14 @@ Le Kiosque, activated after payment (CCP / cheque / bank transfer).
     private notification address is never displayed
 65. [x] Show / hide password on every password field; tests: API 26, browser 11
 66. [x] Email through the platform's Gmail (Google Apps Script relay) — Brevo put the new account under review;
-    relay script + secret, priority over Brevo, tests with the real script (API tests: 33)
+    relay script + secret, priority over Brevo, tests with the real script (API tests: 33). Live and verified by the
+    owner on 4 Dec 2026 (activation request, invitations, password links)
 67. [x] ISO 15489 and ISO 30300 definitions (owner's text, with FR/EN translations): summary on the card, full text
     and the standard's parts in the definition window; searchable
 
 ## Still open
-- Owner to provide: CCP account, invoice company details, VAT; email service (Brevo) in her name (#30)
+- Invoice company details (RC, NIF, NIS, AI, address) and VAT — left as is for now (#30)
+- Platform contact phone number: to fill in Settings → Platform contact
 - Open decision: optional AI assistance (#21)
 - Cards approved or edited before 4 Dec 2026 are matched to their history by reference code; if such a code was
   renamed earlier, those older entries do not appear in the card panel

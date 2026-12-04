@@ -184,6 +184,8 @@ every push (`.github/workflows/tests.yml`); when a browser test fails, its scree
 ## Hosting (Render + Turso, both free)
 Live at **https://massar-f94f.onrender.com**. Render's free plan sleeps when idle and wipes its disk, so the data lives in **Turso**.
 
+- **Email** — Gmail relay (`GMAIL_SCRIPT_URL`, `GMAIL_SCRIPT_SECRET`, Google Apps Script `MASSAR relay` in the
+  platform's Gmail account); see *Email* below.
 - **Render** — service `massar`, deployed from `meryrahou/massar-farah` (`render.yaml`); every push to `main` redeploys
   (about a minute). Pages, scripts and styles are revalidated on every visit, so a deploy is visible immediately.
 - **Turso** — database `massar-meryrahou` (`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` in Render → Environment).
@@ -200,6 +202,9 @@ requested values → add the two GitHub secrets.
 ---
 
 ## Email
+**Live setup:** emails are sent by the platform's Gmail through the Gmail relay below (about 100 recipients a
+day). New-request notices go to `PLATFORM_ADMIN_EMAIL`; replies go to the public contact.
+
 With no email service configured, nothing is sent: every message is kept in **Console → Sent emails**, the weekly
 summary still appears in the bell, and screens that would rely on email adapt (set passwords directly, “forgot
 password” shows the contact, invoices are downloadable). Every message — sent, failed (with the reason) or only
