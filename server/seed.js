@@ -1,16 +1,23 @@
 'use strict';
 if (require.main === module) require('dotenv').config();
 const crypto = require('node:crypto');
-const { get, all, run, tx } = require('./db');
+const { get, all, run, tx, getSetting, setSetting } = require('./db');
 const A = require('./auth');
 
 /** Ensure a platform super-admin exists. Runs on every boot; idempotent. */
 function bootstrap() {
   ensureSuperadmin();
-  // Hosted without the launcher (e.g. Render): create the demo institution on first start.
-  if (process.env.DEMO_ENABLED === 'true' && process.env.DEMO_PASSWORD &&
-      !get('SELECT id FROM users WHERE email = ?', (process.env.DEMO_EMAIL || 'demo@massar.dz').toLowerCase())) {
-    seedDemo();
+  // Hosted without the launcher (e.g. Render): create the demo institution on first start, and reload it
+  // once when the demo content shipped with the code is newer than the one stored in the database.
+  if (process.env.DEMO_ENABLED === 'true' && process.env.DEMO_PASSWORD) {
+    const { VERSION } = require('./demo-data');
+    const exists = get('SELECT id FROM users WHERE email = ?', (process.env.DEMO_EMAIL || 'demo@massar.dz').toLowerCase());
+    if (!exists) seedDemo();
+    else if (getSetting('demo_data_version') !== VERSION) {
+      console.log(`[seed] demo content updated (${getSetting('demo_data_version') || 'none'} → ${VERSION}): reloading the demo institution`);
+      resetDemo();
+    }
+    setSetting('demo_data_version', VERSION);
   }
 }
 
@@ -166,6 +173,7 @@ function resetDemo() {
   const u = get('SELECT institution_id FROM users WHERE email = ?', email);
   if (u && u.institution_id) deleteInstitution(u.institution_id);
   seedDemo();
+  setSetting('demo_data_version', require('./demo-data').VERSION);
 }
 
 module.exports = { bootstrap, seedDemo, resetDemo, deleteInstitution };

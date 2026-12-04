@@ -9,6 +9,9 @@
  * realistic mix: mostly in retention, some approaching their deadline, due, overdue, or already approved.
  */
 
+// Bump whenever the demo content changes: on the next start, a server holding an older demo reloads it once.
+const VERSION = '2026-12-03-large';
+
 const INSTITUTION = 'المديرية العامة للتحديث والتطوير الإداري';
 
 // [code, name, correspondent] — 1 segment = direction (blue), 2 segments = service (green)
@@ -162,4 +165,4 @@ const TEAM = [
   ['consultation@massar.dz', 'أ. منير حداد', 'اطلاع — مديرية الشؤون القانونية', 'viewer', '5'],
 ];
 
-module.exports = { INSTITUTION, PLAN, PREFIX, RULES, RULE_UPDATES, TEAM };
+module.exports = { VERSION, INSTITUTION, PLAN, PREFIX, RULES, RULE_UPDATES, TEAM };

@@ -65,7 +65,12 @@ app.use('/api/app', require('./routes/app').router);
 app.use('/api/admin', require('./routes/admin').router);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }));
 
-app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h', index: 'index.html' }));
+// Pages, scripts and styles are revalidated on every load (cheap 304 via ETag), so a deploy is visible
+// immediately; images and PDFs may be cached for an hour.
+app.use(express.static(path.join(__dirname, '..', 'public'), {
+  maxAge: '1h', index: 'index.html',
+  setHeaders: (res, file) => { if (/\.(html|js|css|json)$/.test(file)) res.setHeader('Cache-Control', 'no-cache'); },
+}));
 app.get('*', (_req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
 
 // eslint-disable-next-line no-unused-vars
