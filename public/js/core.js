@@ -305,6 +305,8 @@ function resetSessionState() {
   if (typeof unitsCache !== 'undefined') { unitsCache = []; rulesCache = []; cardsCache = []; usersCache = []; workflowCache = []; reportRows = []; }
   if (typeof lcFilter !== 'undefined') Object.assign(lcFilter, { status: '', unit: '', q: '', phase: '', disp: '', sort: { key: '', dir: 'asc' } });
   if (typeof rpFilter !== 'undefined') rpFilter.alertsOnly = false;
+  if (typeof auditFilter !== 'undefined') Object.assign(auditFilter, { q: '', user: '', category: '', from: '', to: '' });
+  if (typeof wfFilter !== 'undefined') { wfFilter.disp = ''; wfSel = new Set(); }
   if (typeof adminData !== 'undefined') { adminData = null; adminTab = 'requests'; }
 }
 

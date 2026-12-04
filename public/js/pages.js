@@ -805,9 +805,7 @@ let workflowCache = [];
 async function renderWorkflow() {
   const { pending } = await api('GET', '/api/app/workflow');
   workflowCache = pending;
-  let logs = [];
-  if (can('audit.read')) logs = (await api('GET', '/api/app/audit?limit=50')).logs;
-  auditCursor = logs.length === 50 ? logs[logs.length - 1].id : null;
+  if (can('audit.read')) auditFacets = await api('GET', '/api/app/audit/facets');
   return `<div class="space-y-6">
     ${pageHeader(t('wfTitle'), t('wfDesc'))}
     <div class="bg-white rounded-2xl border border-massar-border p-5 sm:p-6 shadow-xs">
@@ -824,14 +822,28 @@ async function renderWorkflow() {
       <div class="p-4 border-b border-slate-200 bg-massar-navy text-white flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2"><i class="fa-solid fa-lock text-massar-tealLight"></i><span class="text-sm font-extrabold">${esc(t('auditTitle'))}</span></div>
         <div class="flex items-center gap-2 flex-wrap"><span class="text-[11px] bg-white/10 px-2.5 py-1 rounded-lg text-teal-200 font-semibold">${esc(t('auditBadge'))}</span>
-        ${can('audit.read') ? `<button onclick="exportAuditCsv()" class="text-[11px] bg-massar-teal hover:bg-massar-tealLight px-2.5 py-1 rounded-lg text-white font-bold"><i class="fa-solid fa-file-csv"></i> ${esc(t('exportAuditCsv'))}</button>` : ''}</div>
+        ${can('audit.read') ? `<button onclick="exportAuditCsv(true)" class="text-[11px] bg-massar-teal hover:bg-massar-tealLight px-2.5 py-1 rounded-lg text-white font-bold"><i class="fa-solid fa-file-csv"></i> ${esc(t('exportAuditCsv'))}</button>` : ''}</div>
       </div>
-      ${can('audit.read') ? `<div class="overflow-x-auto"><table class="w-full text-start border-collapse text-xs">
+      ${can('audit.read') ? `<div class="p-4 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-end gap-2">
+          <div class="flex-1 min-w-[200px]"><label class="block text-[11px] font-bold text-slate-500 mb-1">${esc(t('auSearch'))}</label>
+            <input id="auQ" value="${esc(auditFilter.q)}" oninput="auditFilter.q=this.value; clearTimeout(auditTimer); auditTimer=setTimeout(loadAudit, 300)" placeholder="${esc(t('auSearchPh'))}" class="h-9 w-full rounded-xl border border-slate-300 px-3 text-xs" /></div>
+          <div><label class="block text-[11px] font-bold text-slate-500 mb-1">${esc(t('th_user'))}</label>
+            <select id="auUser" onchange="auditFilter.user=this.value; loadAudit()" class="h-9 rounded-xl border border-slate-300 py-0 px-2 text-xs bg-white max-w-[200px]"><option value="">${esc(t('filterAll'))}</option>${options(auditFacets.users, auditFilter.user, v => v)}</select></div>
+          <div><label class="block text-[11px] font-bold text-slate-500 mb-1">${esc(t('th_category'))}</label>
+            <select id="auCat" onchange="auditFilter.category=this.value; loadAudit()" class="h-9 rounded-xl border border-slate-300 py-0 px-2 text-xs bg-white"><option value="">${esc(t('filterAll'))}</option>${options(auditFacets.categories, auditFilter.category, v => t('cat_' + v))}</select></div>
+          <div><label class="block text-[11px] font-bold text-slate-500 mb-1">${esc(t('auFrom'))}</label>
+            <input id="auFrom" type="date" value="${esc(auditFilter.from)}" max="${esc(auditFilter.to || '')}" onchange="auditFilter.from=this.value; document.getElementById('auTo').min=this.value; loadAudit()" class="h-9 rounded-xl border border-slate-300 px-2 text-xs font-latin" /></div>
+          <div><label class="block text-[11px] font-bold text-slate-500 mb-1">${esc(t('auTo'))}</label>
+            <input id="auTo" type="date" value="${esc(auditFilter.to)}" min="${esc(auditFilter.from || '')}" onchange="auditFilter.to=this.value; document.getElementById('auFrom').max=this.value; loadAudit()" class="h-9 rounded-xl border border-slate-300 px-2 text-xs font-latin" /></div>
+          <button id="auClear" type="button" onclick="clearAuditFilters()" class="h-9 px-3 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 hidden">${esc(t('clearFilters'))}</button>
+        </div>
+        <div class="px-4 py-2 text-[11px] font-bold text-slate-500 border-b border-slate-100" id="auCount"></div>
+        <div class="overflow-x-auto"><table class="w-full text-start border-collapse text-xs">
         <thead><tr class="bg-slate-100 text-massar-navy border-b border-slate-200">
           <th class="py-2.5 px-4 text-start">${esc(t('th_logId'))}</th><th class="py-2.5 px-4 text-start">${esc(t('th_datetime'))}</th><th class="py-2.5 px-4 text-start">${esc(t('th_user'))}</th>
           <th class="py-2.5 px-4 text-start">${esc(t('th_category'))}</th><th class="py-2.5 px-4 text-start">${esc(t('th_details'))}</th></tr></thead>
-        <tbody id="auditBody" class="divide-y divide-slate-100">${auditRows(logs)}</tbody></table></div>
-        <div id="auditMore" class="p-3 text-center ${auditCursor ? '' : 'hidden'}"><button onclick="loadMoreAudit()" class="text-xs font-bold text-massar-teal hover:underline">${esc(t('loadMore'))}</button></div>`
+        <tbody id="auditBody" class="divide-y divide-slate-100"><tr><td colspan="5" class="py-6 text-center text-slate-400"><i class="fa-solid fa-circle-notch fa-spin"></i></td></tr></tbody></table></div>
+        <div id="auditMore" class="p-3 text-center hidden"><button onclick="loadMoreAudit()" class="text-xs font-bold text-massar-teal hover:underline">${esc(t('loadMore'))}</button></div>`
       : `<div class="p-6 text-center text-xs text-slate-500">${esc(t('auditNoPerm'))}</div>`}
     </div>
   </div>`;
@@ -953,16 +965,45 @@ function auditText(raw) {
   return t('a_' + a.k, p);
 }
 function auditRows(logs) {
-  return logs.map(l => `<tr class="hover:bg-slate-50">
+  return logs.map(l => `<tr class="hover:bg-slate-50 ${l.card_id ? 'cursor-pointer' : ''}" ${l.card_id ? `onclick="openCardDrawer(${l.card_id})" title="${esc(t('cdOpen'))}"` : ''}>
     <td class="py-2.5 px-4 font-latin font-bold text-slate-500">AUD-${String(l.id).padStart(5, '0')}</td>
     <td class="py-2.5 px-4 font-latin text-slate-600 whitespace-nowrap">${fmtDate(l.created_at, true)}</td>
     <td class="py-2.5 px-4 font-bold text-massar-navy whitespace-nowrap">${esc(l.user_name)}</td>
     <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded bg-massar-tealSoft text-massar-teal font-bold text-[11px] whitespace-nowrap">${esc(t('cat_' + l.category))}</span></td>
     <td class="py-2.5 px-4 text-slate-700">${auditText(l.action)}</td></tr>`).join('');
 }
+let auditFacets = { users: [], categories: [] };
+const auditFilter = { q: '', user: '', category: '', from: '', to: '' };
+let auditTimer = null;
+let auditSeq = 0;
+const auditQuery = () => Object.entries(auditFilter).filter(([, v]) => v).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('');
+afterRender.workflow = (prev => () => { prev(); if (can('audit.read')) loadAudit(); })(afterRender.workflow);
+
+/** First page of the audit trail with the current filters (newest first). */
+async function loadAudit() {
+  const body = document.getElementById('auditBody');
+  if (!body) return;
+  const seq = ++auditSeq;
+  let res;
+  try { res = await api('GET', `/api/app/audit?limit=50${auditQuery()}`); } catch (e) { toastErr(e); return; }
+  if (seq !== auditSeq || !document.getElementById('auditBody')) return;       // a newer search replaced this one
+  const { logs, total } = res;
+  const filtered = Object.values(auditFilter).some(Boolean);
+  body.innerHTML = logs.length ? auditRows(logs)
+    : `<tr><td colspan="5" class="py-8 text-center text-slate-500">${esc(t(filtered ? 'auNoMatch' : 'noData'))}${filtered ? ` <button type="button" onclick="clearAuditFilters()" class="font-bold text-massar-teal hover:underline">${esc(t('clearFilters'))}</button>` : ''}</td></tr>`;
+  auditCursor = logs.length === 50 ? logs[logs.length - 1].id : null;
+  document.getElementById('auditMore').classList.toggle('hidden', !auditCursor);
+  document.getElementById('auCount').textContent = t(filtered ? 'auCountFiltered' : 'auCount', { n: total });
+  document.getElementById('auClear').classList.toggle('hidden', !filtered);
+}
+function clearAuditFilters() {
+  Object.assign(auditFilter, { q: '', user: '', category: '', from: '', to: '' });
+  ['auQ', 'auUser', 'auCat', 'auFrom', 'auTo'].forEach(id => { const el = document.getElementById(id); if (el) { el.value = ''; el.removeAttribute('min'); el.removeAttribute('max'); } });
+  loadAudit();
+}
 async function loadMoreAudit() {
   if (!auditCursor) return;
-  const { logs } = await api('GET', `/api/app/audit?limit=100&before=${auditCursor}`);
+  const { logs } = await api('GET', `/api/app/audit?limit=100&before=${auditCursor}${auditQuery()}`);
   document.getElementById('auditBody').insertAdjacentHTML('beforeend', auditRows(logs));
   auditCursor = logs.length === 100 ? logs[logs.length - 1].id : null;
   document.getElementById('auditMore').classList.toggle('hidden', !auditCursor);
@@ -1059,9 +1100,9 @@ function exportCsv() {
 }
 
 /** Operations report: the full audit log as CSV, in the interface language. */
-async function exportAuditCsv() {
+async function exportAuditCsv(withFilters = false) {
   try {
-    const { logs } = await api('GET', '/api/app/audit?export=1&limit=20000');
+    const { logs } = await api('GET', `/api/app/audit?export=1&limit=20000${withFilters ? auditQuery() : ''}`);
     const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const plain = html => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent; };
     const head = ['th_logId', 'th_datetime', 'th_user', 'th_category', 'th_details'].map(k => q(t(k))).join(',');

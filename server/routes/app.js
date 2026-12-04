@@ -469,11 +469,49 @@ router.post('/workflow/approve-batch', A.requirePerm('workflow.approve'), wrap((
   res.json({ approved: approved.map(({ id, ref, disp }) => ({ id, ref, disp })), skipped });
 }));
 
+/** Audit filters shared by the list, its count and the CSV export. */
+function auditWhere(req) {
+  const where = ['institution_id = ?'];
+  const args = [inst(req)];
+  const q = String(req.query.q || '').trim().slice(0, 100);
+  if (q) {
+    const like = `%${q.replace(/[\\%_]/g, m => '\\' + m)}%`;
+    where.push("(action LIKE ? ESCAPE '\\' OR user_name LIKE ? ESCAPE '\\')"); args.push(like, like);
+  }
+  if (req.query.user) { where.push('user_name = ?'); args.push(String(req.query.user).slice(0, 200)); }
+  if (req.query.category) { where.push('category = ?'); args.push(String(req.query.category).slice(0, 40)); }
+  const day = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
+  if (day(req.query.from)) { where.push('created_at >= ?'); args.push(`${day(req.query.from)} 00:00:00`); }
+  if (day(req.query.to)) { where.push("created_at < datetime(?, '+1 day')"); args.push(day(req.query.to)); }
+  return { sql: where.join(' AND '), args };
+}
+
 router.get('/audit', A.requirePerm('audit.read'), (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 100, req.query.export ? 20000 : 500);
   const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
-  const rows = all('SELECT * FROM audit_log WHERE institution_id = ? AND id < ? ORDER BY id DESC LIMIT ?', inst(req), before, limit);
-  res.json({ logs: rows });
+  const w = auditWhere(req);
+  const rows = all(`SELECT * FROM audit_log WHERE ${w.sql} AND id < ? ORDER BY id DESC LIMIT ?`, ...w.args, before, limit);
+  // Link card entries to their card (by id, or by reference code for older entries) so the list can open it.
+  const refs = new Map(all('SELECT id, ref_code FROM cards WHERE institution_id = ?', inst(req)).map(c => [c.ref_code, c.id]));
+  const ids = new Set(refs.values());
+  rows.forEach(r => {
+    if (r.category !== 'card' && r.category !== 'approval') return;
+    let a = null; try { a = JSON.parse(r.action); } catch (_) { return; }
+    if (!a?.p || a.k === 'card.deleted' || a.k === 'batch.approved') return;
+    const id = ids.has(a.p.id) ? a.p.id : refs.get(a.p.ref);
+    if (id) r.card_id = id;
+  });
+  const out = { logs: rows };
+  if (!req.query.before) out.total = get(`SELECT COUNT(*) AS n FROM audit_log WHERE ${w.sql}`, ...w.args).n;
+  res.json(out);
+});
+
+/** Values offered by the audit filters. */
+router.get('/audit/facets', A.requirePerm('audit.read'), (req, res) => {
+  res.json({
+    users: all("SELECT DISTINCT user_name FROM audit_log WHERE institution_id = ? AND user_name IS NOT NULL AND user_name <> '' ORDER BY user_name", inst(req)).map(r => r.user_name),
+    categories: all('SELECT DISTINCT category FROM audit_log WHERE institution_id = ? ORDER BY category', inst(req)).map(r => r.category),
+  });
 });
 
 router.post('/reports/exported', wrap((req, res) => {
