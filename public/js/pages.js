@@ -81,9 +81,7 @@ async function renderDashboard() {
   const d = await api('GET', '/api/app/dashboard');
   const total = Math.max(d.total, 1);
   const pct = n => Math.round((n / total) * 100);
-  const n = d.alerts.length;
-  const badge = document.getElementById('headerAlertBadge');
-  badge.textContent = n; badge.classList.toggle('hidden', n === 0);
+  if (S.bell && typeof updateBellBadge === 'function') updateBellBadge();   // badge = what is new, not the total
 
   const bar = (label, value, color) => `
     <div><div class="flex justify-between text-xs font-bold mb-1 gap-2"><span class="text-massar-navy">${esc(label)}</span><span class="${color.text} whitespace-nowrap">${esc(t('cardsN', { n: value }))} (${pct(value)}%)</span></div>
