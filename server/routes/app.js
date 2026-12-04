@@ -3,7 +3,7 @@ const express = require('express');
 const { all, get, run, tx } = require('../db');
 const A = require('../auth');
 const { bad, str, int, oneOf, email, wrap, lang, HttpError } = require('../util');
-const { subscriptionOf, enrichedCards, alertsFor, audit, notify } = require('../services');
+const { subscriptionOf, enrichedCards, visibleRules, scopeUnitIds, inScope, alertsFor, audit, notify } = require('../services');
 const { computeLifecycle, currentYear } = require('../lifecycle');
 const { createRequest } = require('./public');
 const { sendMail } = require('../mailer');
@@ -188,12 +188,12 @@ router.post('/units/:id/merge', A.requirePerm('units.write'), wrap((req, res) =>
 const DISPOSITIONS = ['permanent', 'eliminate', 'sampling'];
 
 router.get('/rules', (req, res) => {
-  const rules = all(
-    `SELECT r.*, u.name AS unit_name, (SELECT COUNT(*) FROM cards c WHERE c.rule_id = r.id) AS cards_count
-       FROM tgda_rules r LEFT JOIN org_units u ON u.id = r.unit_id
-      WHERE r.institution_id = ? ORDER BY r.code`, inst(req));
-  const log = all('SELECT * FROM rule_log WHERE institution_id = ? ORDER BY id DESC LIMIT 200', inst(req));
-  res.json({ rules, log });
+  const rules = visibleRules(inst(req), req.user);
+  const full = scopeUnitIds(req.user) === null;
+  const codes = new Set(rules.map(r => r.code));
+  const log = all('SELECT * FROM rule_log WHERE institution_id = ? ORDER BY id DESC LIMIT 200', inst(req))
+    .filter(l => full || codes.has(l.rule_code));
+  res.json({ rules, log, scoped: !full });
 });
 
 function ruleInput(req, b) {
@@ -226,6 +226,53 @@ router.post('/rules', A.requirePerm('rules.write'), wrap((req, res) => {
     return Number(ins.lastInsertRowid);
   }));
   res.json({ id });
+}));
+
+/**
+ * Bulk import from an Excel retention schedule (parsed in the browser; the file itself is never stored).
+ * body: { plan: [{ code, name, level, parent }], rules: [{ code, title, description, medium, unit_code,
+ *         secondary_holder, current_years, intermediate_years, disposition, historical_value, notes }] }
+ * Plan elements and rules whose code already exists are skipped. Everything happens in one transaction.
+ */
+router.post('/rules/import', A.requirePerm('rules.write'), wrap((req, res) => {
+  const plan = Array.isArray(req.body?.plan) ? req.body.plan.slice(0, 500) : [];
+  const rules = Array.isArray(req.body?.rules) ? req.body.rules.slice(0, 3000) : [];
+  if (plan.length && !A.can(req.user, 'units.write')) throw forbidden();
+  const result = { plan_created: 0, plan_existing: 0, rules_created: 0, rules_skipped: [] };
+  tx(() => {
+    const unitByCode = new Map(all('SELECT id, code FROM org_units WHERE institution_id = ?', inst(req)).map(u => [String(u.code), u.id]));
+    // parents before children
+    const ordered = [...plan].sort((a, b) => String(a.code).split('.').length - String(b.code).split('.').length);
+    for (const p of ordered) {
+      const code = str(p.code, { max: 30, required: true, field: 'code' });
+      if (unitByCode.has(code)) { result.plan_existing++; continue; }
+      const name = str(p.name, { max: 200, required: true, field: 'name' });
+      const type = Number(p.level) <= 1 ? 'directorate' : 'service';
+      const parentId = p.parent ? unitByCode.get(String(p.parent)) || null : null;
+      const r = run('INSERT INTO org_units(institution_id, code, name, type, parent_id, correspondent, role) VALUES (?,?,?,?,?,?,?)',
+        inst(req), code, name, type, parentId, '', 'correspondent');
+      unitByCode.set(code, Number(r.lastInsertRowid));
+      run('INSERT INTO org_history(institution_id, type, unit_label, note, user_name) VALUES (?,?,?,?,?)',
+        inst(req), 'created', `${name} (${code})`, JSON.stringify({ reason: 'Excel' }), req.user.name);
+      result.plan_created++;
+    }
+    const existingRules = new Set(all('SELECT code FROM tgda_rules WHERE institution_id = ?', inst(req)).map(r => String(r.code)));
+    for (const x of rules) {
+      const code = String(x.code || '').trim();
+      if (!code) continue;
+      if (existingRules.has(code)) { result.rules_skipped.push(code); continue; }
+      const r = ruleInput(req, { ...x, unit_id: x.unit_code ? unitByCode.get(String(x.unit_code)) || null : null, code });
+      run(`INSERT INTO tgda_rules(institution_id, code, title, description, medium, unit_id, secondary_holder,
+          current_years, intermediate_years, disposition, historical_value, notes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+        inst(req), r.code, r.title, r.description, r.medium, r.unit_id, r.secondary_holder, r.current_years, r.intermediate_years, r.disposition, r.historical_value, r.notes);
+      run('INSERT INTO rule_log(institution_id, rule_code, change_type, details, reason, user_name) VALUES (?,?,?,?,?,?)',
+        inst(req), r.code, 'created', JSON.stringify({ title: r.title, cy: r.current_years, iy: r.intermediate_years, disp: r.disposition }), 'Excel', req.user.name);
+      existingRules.add(code);
+      result.rules_created++;
+    }
+    audit(req.user, inst(req), 'rule', J('rule.imported', { rules: result.rules_created, plan: result.plan_created }));
+  });
+  res.json(result);
 }));
 
 router.put('/rules/:id', A.requirePerm('rules.write'), wrap((req, res) => {
@@ -269,12 +316,13 @@ router.delete('/rules/:id', A.requirePerm('rules.write'), wrap((req, res) => {
 router.get('/cards', (req, res) => res.json({ cards: enrichedCards(inst(req), req.user), year: currentYear() }));
 
 function cardInput(req, b) {
+  const scope = scopeUnitIds(req.user);
   const rule = get('SELECT * FROM tgda_rules WHERE id = ? AND institution_id = ?', b.rule_id, inst(req));
-  if (!rule) throw bad('invalid_choice', { field: 'rule_id' });
+  if (!rule || (scope !== null && !inScope(scope, rule.unit_id))) throw bad('invalid_choice', { field: 'rule_id' });
   let unitId = int(b.unit_id, { min: 1, field: 'unit_id' });
-  if (req.user.role === 'correspondent') {
-    if (!req.user.unit_id) throw forbidden();
-    unitId = req.user.unit_id;
+  if (scope !== null) {
+    if (!scope.length) throw forbidden();
+    if (!scope.includes(unitId)) unitId = req.user.unit_id;
   }
   if (!get('SELECT id FROM org_units WHERE id = ? AND institution_id = ?', unitId, inst(req))) throw bad('invalid_choice', { field: 'unit_id' });
   return {
@@ -290,7 +338,7 @@ function cardInput(req, b) {
 function ownCard(req, id) {
   const c = get('SELECT * FROM cards WHERE id = ? AND institution_id = ?', id, inst(req));
   if (!c) throw notFound();
-  if (req.user.role === 'correspondent' && c.unit_id !== req.user.unit_id) throw forbidden();
+  if (!inScope(scopeUnitIds(req.user), c.unit_id)) throw forbidden();
   return c;
 }
 
@@ -377,7 +425,7 @@ router.get('/search', (req, res) => {
   enrichedCards(inst(req), req.user).forEach(c => {
     if (has(c.ref_code, c.subject, c.unit_name, c.location)) results.push({ type: 'card', title: `${c.ref_code} — ${c.subject}`, sub: c.unit_name, view: 'lifecycle', status: c.status });
   });
-  all('SELECT r.*, u.name unit_name FROM tgda_rules r LEFT JOIN org_units u ON u.id = r.unit_id WHERE r.institution_id = ?', inst(req)).forEach(r => {
+  visibleRules(inst(req), req.user).forEach(r => {
     if (has(r.code, r.title, r.description)) results.push({ type: 'rule', title: `${r.code} — ${r.title}`, sub: `${r.current_years}+${r.intermediate_years}`, view: 'tgda', disp: r.disposition });
   });
   all('SELECT * FROM org_units WHERE institution_id = ?', inst(req)).forEach(u => {
@@ -391,9 +439,9 @@ router.get('/search', (req, res) => {
 // =========================================================================
 const INST_ROLES = ['admin', 'supervisor', 'approver', 'correspondent', 'viewer'];
 const ROLE_LABEL = {
-  ar: { admin: 'مدير الأرشيف (صلاحية كاملة)', supervisor: 'مشرف أرشيف', approver: 'مصادق نهائي', correspondent: 'مراسل وحدة', viewer: 'اطلاع فقط' },
-  fr: { admin: 'Administrateur (accès complet)', supervisor: 'Superviseur archives', approver: 'Validateur final', correspondent: 'Correspondant d’unité', viewer: 'Lecture seule' },
-  en: { admin: 'Administrator (full access)', supervisor: 'Records supervisor', approver: 'Final approver', correspondent: 'Unit correspondent', viewer: 'Read-only' },
+  ar: { admin: 'مدير الأرشيف (صلاحية كاملة)', supervisor: 'أرشيفي (مشرف أرشيف)', approver: 'المسؤول الأول (مصادق نهائي)', correspondent: 'مراسل مديرية / مصلحة', viewer: 'اطلاع فقط على جزئه' },
+  fr: { admin: 'Directeur des archives (accès complet)', supervisor: 'Archiviste (superviseur)', approver: 'Premier responsable (validateur final)', correspondent: 'Correspondant de direction / service', viewer: 'Consultation de sa partie' },
+  en: { admin: 'Archives director (full access)', supervisor: 'Archivist (supervisor)', approver: 'Head of institution (final approver)', correspondent: 'Directorate / service correspondent', viewer: 'View own part only' },
 };
 
 router.get('/users', A.requirePerm('users.manage'), (req, res) => {

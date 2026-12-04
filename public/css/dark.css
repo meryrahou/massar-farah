@@ -53,6 +53,13 @@
   html.dark .border-violet-200 { border-color: rgba(139, 92, 246, .4); }
   html.dark .text-violet-700 { color: #b9a3fb; }
 
+  /* classification plan: directions (blue) / services (green) */
+  html.dark .bg-blue-50 { background-color: rgba(59, 130, 246, .14); }
+  html.dark .border-blue-200 { border-color: rgba(59, 130, 246, .4); }
+  html.dark .text-blue-900, html.dark .text-blue-800 { color: #a9c8ff; }
+  html.dark .text-blue-700 { color: #7fb0ff; }
+  html.dark .text-emerald-900, html.dark .text-emerald-800 { color: #86efbf; }
+
   /* ---- form controls without an explicit background ---- */
   html.dark input:not([type=checkbox]):not([type=radio]), html.dark select, html.dark textarea { background-color: #0f1a29; color: #e2e8f0; }
   html.dark input:disabled { background-color: #1b2b42; color: #8d9cb1; }

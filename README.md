@@ -4,8 +4,16 @@
 *(free hosting: the first visit after ~15 minutes of inactivity takes up to a minute to wake up)*
 
 Records-retention governance (TGDA — جداول تسيير وثائق النشاط) for Algerian institutions:
-organizational structure → retention rules → metadata-only record cards → automatic due dates →
-approval workflow → tamper-proof audit log → reports. **No documents are ever uploaded or stored.**
+classification plan (مخطط التصنيف) → retention schedule → metadata-only record cards → automatic due dates →
+approval workflow → tamper-proof audit log → reports. **Documents themselves are never uploaded or stored.**
+
+- **Classification plan:** directions (blue) and their services (green), shown as a tree.
+- **Retention schedule:** manual entry, **Excel import** (with the plan sheet; each rule attached to its plan
+  element by code) and **Excel generation** in the official two-level layout; PDF export.
+- **Who sees the schedule:** the archivists and the institution's first responsible see all of it; each
+  direction/service sees only its own part (a direction sees its services).
+- **References:** Law 88-09, Circular 37 and its annex, Presidential Decree 21-121 open as PDF
+  (`public/docs/`); ISO 15489 / 30300 open their definition (text in `public/js/i18n.js` → `refs`).
 Interface in **Arabic, French and English**, light/dark theme.
 
 ---
@@ -25,10 +33,10 @@ Passwords are stored only as secure hashes — nobody can read them back; use **
 |---|---|
 | `superadmin` | Console: activation/renewal requests, institutions, subscriptions, users of any institution, sent emails, demo reset |
 | `admin` | Everything in their institution, users & roles, renewal requests |
-| `supervisor` | Org structure, TGDA rules, record cards |
-| `approver` | Approve destruction / permanent transfer when due |
-| `correspondent` | Sees and enters record cards **of their own unit only** |
-| `viewer` | Read-only |
+| `supervisor` | Archivist: classification plan, retention rules, record cards; whole schedule |
+| `approver` | Institution's first responsible: whole schedule; approves destruction / transfer when due |
+| `correspondent` | Sees and enters cards and rules of **their plan element and the elements beneath it** |
+| `viewer` | Read-only, limited to their plan element (none assigned → nothing) |
 
 Every row carries `institution_id`; every query is scoped to the signed-in user's institution.
 

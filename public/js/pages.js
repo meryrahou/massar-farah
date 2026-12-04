@@ -129,6 +129,23 @@ async function renderDashboard() {
 // 2. ORGANIZATIONAL STRUCTURE (add / edit / delete + history)
 // =========================================================================
 let unitsCache = [];
+// Classification plan colours: directions in blue, services (and lower levels) in green.
+const DIRECTION_TYPES = ['directorate_general', 'directorate'];
+const isDirection = u => DIRECTION_TYPES.includes(u.type);
+const PLAN_CHIP = { dir: 'bg-blue-50 text-blue-800 border border-blue-200', svc: 'bg-emerald-50 text-emerald-800 border border-emerald-200' };
+const PLAN_BAR = { dir: 'border-blue-600', svc: 'border-emerald-500' };
+
+/** Units in tree order (each parent followed by its children), with their depth. */
+function planTree(units) {
+  const byParent = new Map();
+  units.forEach(u => { const k = units.some(p => p.id === u.parent_id) ? u.parent_id : null; if (!byParent.has(k)) byParent.set(k, []); byParent.get(k).push(u); });
+  const natural = (a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true });
+  const out = [];
+  const walk = (pid, depth) => (byParent.get(pid) || []).sort(natural).forEach(u => { out.push({ ...u, depth }); walk(u.id, depth + 1); });
+  walk(null, 0);
+  return out;
+}
+
 async function renderStructure() {
   const { units, history } = await api('GET', '/api/app/units');
   unitsCache = units;
@@ -138,7 +155,10 @@ async function renderStructure() {
     <div class="bg-white rounded-2xl border border-massar-border shadow-xs overflow-hidden">
       <div class="p-4 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2 flex-wrap">
         <span class="text-xs font-extrabold text-massar-navy"><i class="fa-solid fa-sitemap text-massar-teal rtl:ml-1.5 ltr:mr-1.5"></i>${esc(t('unitsTable', { n: units.length }))}</span>
-        <span class="text-[11px] text-slate-500">${esc(t('unitsHint'))}</span>
+        <span class="flex items-center gap-3 text-[11px] font-bold">
+          <span class="flex items-center gap-1.5 text-blue-800"><span class="w-3 h-3 rounded-sm bg-blue-600"></span>${esc(t('legendDirection'))}</span>
+          <span class="flex items-center gap-1.5 text-emerald-800"><span class="w-3 h-3 rounded-sm bg-emerald-500"></span>${esc(t('legendService'))}</span>
+        </span>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-start border-collapse text-xs sm:text-sm">
@@ -147,10 +167,10 @@ async function renderStructure() {
             <th class="py-3 px-4 text-start">${esc(t('th_parent'))}</th><th class="py-3 px-4 text-start">${esc(t('th_corr'))}</th><th class="py-3 px-4 text-start">${esc(t('th_role'))}</th>
             ${w ? `<th class="py-3 px-4 text-center">${esc(t('actions'))}</th>` : ''}</tr></thead>
           <tbody class="divide-y divide-slate-100">
-            ${units.length ? units.map(u => `<tr class="hover:bg-slate-50 transition-colors">
-              <td class="py-3 px-4 font-latin font-bold text-massar-teal">${esc(u.code)}</td>
-              <td class="py-3 px-4 font-bold text-massar-navy">${esc(u.name)}</td>
-              <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold">${esc(t('ut_' + u.type))}</span></td>
+            ${units.length ? planTree(units).map(u => { const k = isDirection(u) ? 'dir' : 'svc'; return `<tr class="hover:bg-slate-50 transition-colors">
+              <td class="py-3 px-4 font-latin font-bold ${k === 'dir' ? 'text-blue-700' : 'text-emerald-700'} rtl:border-r-4 ltr:border-l-4 ${PLAN_BAR[k]}">${esc(u.code)}</td>
+              <td class="py-3 px-4 font-bold ${k === 'dir' ? 'text-blue-900' : 'text-emerald-900'}" style="padding-inline-start:${1 + u.depth * 1.4}rem">${u.depth ? '<span class="text-slate-400">└ </span>' : ''}${esc(u.name)}</td>
+              <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-md text-xs font-semibold ${PLAN_CHIP[k]}">${esc(t('ut_' + u.type))}</span></td>
               <td class="py-3 px-4 text-slate-600 text-xs">${esc(u.parent_name || t('none'))}</td>
               <td class="py-3 px-4 font-semibold text-slate-800">${u.correspondent ? `<i class="fa-regular fa-user text-massar-teal rtl:ml-1 ltr:mr-1"></i>${esc(u.correspondent)}` : t('none')}</td>
               <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full bg-massar-tealSoft text-massar-teal text-[11px] font-bold">${esc(t('ur_' + u.role))}</span></td>
@@ -159,7 +179,7 @@ async function renderStructure() {
                 ${units.length > 1 ? `<button onclick="openMergeModal(${u.id})" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-massar-teal text-massar-navy text-xs" title="${esc(t('mergeUnit'))}"><i class="fa-solid fa-code-merge"></i></button>` : ''}
                 <button onclick="deleteUnit(${u.id})" class="px-2.5 py-1 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-bold" title="${esc(t('del'))}"><i class="fa-regular fa-trash-can"></i></button>
               </div></td>` : ''}
-            </tr>`).join('') : `<tr><td colspan="7" class="py-8 text-center text-xs text-slate-500">${esc(t('noUnits'))}</td></tr>`}
+            </tr>`; }).join('') : `<tr><td colspan="7" class="py-8 text-center text-xs text-slate-500">${esc(t('noUnits'))}</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -258,7 +278,8 @@ async function renderTgda() {
   const th = 'py-2.5 px-2 text-center font-extrabold align-middle';
   return `<div class="space-y-6">
     ${pageHeader(t('tgTitle'), t('tgDesc'), `
-      <span class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold flex items-center gap-1.5"><i class="fa-solid fa-ban text-amber-600"></i><span>${esc(t('noExcel'))}</span></span>
+      ${btn('generateTgdaExcel()', 'fa-file-excel', t('generateExcel'), 'bg-emerald-700 hover:bg-emerald-800')}
+      ${w ? btn('openImportExcel()', 'fa-file-import', t('importExcel'), 'bg-massar-navyLight hover:bg-massar-navy') : ''}
       ${btn("exportPdf('tgdaPrintable', 'MASSAR_TGDA')", 'fa-file-pdf', t('exportTablePdf'), 'bg-massar-navy hover:bg-massar-navyDark')}
       ${w ? btn('openRuleModal()', 'fa-plus', t('addRule')) : ''}`, true)}
 
@@ -381,6 +402,15 @@ function deleteRule(id) {
 // 4. LIFECYCLE — metadata cards
 // =========================================================================
 let cardsCache = [];
+const FULL_SCHEDULE_ROLES = ['admin', 'supervisor', 'approver'];
+/** Units the signed-in user may work with: everything, or their element of the plan and what is beneath it. */
+function myScopeUnits() {
+  if (FULL_SCHEDULE_ROLES.includes(S.me.user.role)) return unitsCache;
+  const ids = new Set([S.me.user.unit_id]);
+  let grew = true;
+  while (grew) { grew = false; unitsCache.forEach(u => { if (!ids.has(u.id) && ids.has(u.parent_id)) { ids.add(u.id); grew = true; } }); }
+  return unitsCache.filter(u => ids.has(u.id));
+}
 const lcFilter = { status: '', unit: '', q: '' };
 
 async function renderLifecycle() {
@@ -389,7 +419,6 @@ async function renderLifecycle() {
   const w = can('cards.write');
   return `<div class="space-y-6">
     ${pageHeader(t('lcTitle'), t('lcDesc'), `
-      <span class="px-3 py-1.5 rounded-xl bg-massar-tealSoft border border-massar-teal/30 text-massar-navy text-[11px] font-bold flex items-center gap-1.5"><i class="fa-solid fa-shield-halved text-massar-teal"></i><span>${esc(t('noFiles'))}</span></span>
       ${w ? btn('openCardModal()', 'fa-plus', t('newCard')) : ''}`)}
     <div class="bg-white rounded-2xl border border-massar-border shadow-xs overflow-hidden">
       <div class="p-4 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
@@ -456,8 +485,7 @@ async function openCardModal(id) {
   }
   if (!rulesCache.length || !unitsCache.length) { showToast(t('needRulesFirst'), 'error'); return; }
   const c = id ? cardsCache.find(x => x.id === id) : null;
-  const isCorr = S.me.user.role === 'correspondent';
-  const unitOpts = isCorr ? unitsCache.filter(u => u.id === S.me.user.unit_id) : unitsCache;
+  const unitOpts = myScopeUnits();
   openModal(`<form id="cardForm" class="space-y-4">
     ${modalHeader(esc(c ? t('editCardTitle', { r: c.ref_code }) : t('addCardTitle')), esc(t('addCardSub')))}
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -767,15 +795,55 @@ async function exportPdf(elementId, filename, rows) {
 // =========================================================================
 // 7. REFERENCES  &  8. GUIDE
 // =========================================================================
+/** Legal texts open their PDF; international standards open their definition. */
+function referencesHtml({ compact = false } = {}) {
+  const refs = t('refs');
+  const laws = refs.filter(r => r.kind === 'law');
+  const isos = refs.map((r, i) => ({ ...r, i })).filter(r => r.kind === 'iso');
+  const card = 'bg-white rounded-2xl border border-massar-border p-4 sm:p-5 shadow-xs hover:border-massar-teal transition-colors';
+  return `
+    <h2 class="text-base font-extrabold text-massar-navy flex items-center gap-2"><i class="fa-solid fa-scale-balanced text-massar-teal"></i>${esc(t('refLegal'))}</h2>
+    <div class="grid grid-cols-1 ${compact ? '' : 'md:grid-cols-3'} gap-4">
+      ${laws.map(r => `<a href="${esc(r.pdf)}" target="_blank" rel="noopener" class="${card} block group">
+        <div class="flex items-center justify-between gap-2 mb-2"><span class="px-3 py-1 rounded-lg bg-massar-navy text-white text-xs font-extrabold">${esc(r.code)}</span><span class="text-xs font-semibold text-massar-teal">${esc(r.date)}</span></div>
+        <h3 class="text-sm font-extrabold text-massar-navy group-hover:text-massar-teal">${esc(r.title)}</h3>
+        ${compact ? '' : `<p class="text-xs text-slate-600 leading-relaxed mt-2">${esc(r.scope)}</p>`}
+        <span class="inline-flex items-center gap-1.5 mt-3 text-xs font-bold text-rose-700"><i class="fa-regular fa-file-pdf"></i>${esc(t('openPdf'))}</span>
+      </a>`).join('')}
+    </div>
+    <h2 class="text-base font-extrabold text-massar-navy flex items-center gap-2 pt-2"><i class="fa-solid fa-globe text-massar-teal"></i>${esc(t('refStandards'))}</h2>
+    <div class="grid grid-cols-1 ${compact ? '' : 'md:grid-cols-2'} gap-4">
+      ${isos.map(r => `<button type="button" onclick="showStandard(${r.i})" class="${card} text-start w-full group">
+        <div class="flex items-center justify-between gap-2 mb-2"><span class="px-3 py-1 rounded-lg bg-massar-teal text-white text-xs font-extrabold font-latin">${esc(r.code)}</span><span class="text-xs font-semibold text-massar-teal">${esc(r.date)}</span></div>
+        <h3 class="text-sm font-extrabold text-massar-navy group-hover:text-massar-teal">${esc(r.title)}</h3>
+        <span class="inline-flex items-center gap-1.5 mt-3 text-xs font-bold text-massar-teal"><i class="fa-solid fa-book-open"></i>${esc(t('seeDefinition'))}</span>
+      </button>`).join('')}
+    </div>`;
+}
+
+function showStandard(i) {
+  const r = t('refs')[i];
+  if (!r) return;
+  openModal(`${modalHeader(`<span class="font-latin">${esc(r.code)}</span> — ${esc(r.title)}`, esc(r.date))}
+    <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">${esc(r.def)}</p>
+    <div class="flex justify-end pt-4"><button onclick="closeModal()" class="px-5 py-2 rounded-xl bg-massar-navy text-white text-xs font-bold">${esc(t('close'))}</button></div>`);
+}
+
+/** The 3 steps of the practical guide. */
+function guideStepsHtml({ compact = false } = {}) {
+  return `<div class="grid grid-cols-1 ${compact ? '' : 'md:grid-cols-3'} gap-4">
+    ${[1, 2, 3].map(i => `<div class="p-4 rounded-xl bg-massar-bg border border-massar-border">
+      <div class="flex items-center gap-2 mb-2"><span class="w-7 h-7 rounded-lg ${i === 1 ? 'bg-massar-navy' : 'bg-massar-teal'} text-white text-xs font-extrabold flex items-center justify-center">${i}</span>
+        <span class="text-[11px] font-bold text-slate-500 uppercase">${esc(t('stepLabel', { n: i }))}</span></div>
+      <h3 class="${i === 1 ? 'text-lg' : 'text-sm'} font-extrabold text-massar-navy">${esc(t(`step${i}T`))}</h3>
+      <p class="text-xs text-slate-600 mt-1 leading-relaxed">${esc(t(`step${i}D`))}</p></div>`).join('')}
+  </div>`;
+}
+
 async function renderReferences() {
   return `<div class="space-y-6">
     ${pageHeader(t('refTitle'), t('refDesc'))}
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-      ${t('refs').map(ref => `<div class="bg-white rounded-2xl border border-massar-border p-5 shadow-xs hover:border-massar-teal transition-colors">
-        <div class="flex items-center justify-between mb-2 gap-2"><span class="px-3 py-1 rounded-lg bg-massar-navy text-white text-xs font-extrabold">${esc(ref.code)}</span><span class="text-xs font-semibold text-massar-teal">${esc(ref.date)}</span></div>
-        <h3 class="text-base font-extrabold text-massar-navy mt-2">${esc(ref.title)}</h3>
-        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mt-2">${esc(ref.scope)}</p></div>`).join('')}
-    </div>
+    ${referencesHtml()}
   </div>`;
 }
 
@@ -784,11 +852,11 @@ async function renderGuide() {
     ${pageHeader(t('guideTitle'), t('guideDesc'))}
     <div class="bg-white rounded-2xl border border-massar-border p-5 sm:p-6 shadow-xs">
       <h2 class="text-base font-extrabold text-massar-navy mb-4 flex items-center gap-2"><i class="fa-solid fa-list-ol text-massar-teal"></i><span>${esc(t('onboardTitle'))}</span></h2>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        ${[1, 2, 3, 4].map(i => `<div class="p-4 rounded-xl bg-massar-bg border border-massar-border">
-          <div class="w-7 h-7 rounded-lg ${i < 3 ? 'bg-massar-navy' : 'bg-massar-teal'} text-white text-xs font-extrabold flex items-center justify-center mb-2">${i}</div>
-          <h3 class="text-sm font-extrabold text-massar-navy">${esc(t(`ob${i}T`))}</h3><p class="text-xs text-slate-600 mt-1">${esc(t(`ob${i}D`))}</p></div>`).join('')}
-      </div>
+      ${guideStepsHtml()}
+    </div>
+    <div class="bg-white rounded-2xl border border-massar-border p-5 sm:p-6 shadow-xs space-y-4">
+      <h2 class="text-lg font-extrabold text-massar-navy">${esc(t('refTitle'))}</h2>
+      ${referencesHtml()}
     </div>
     <div class="bg-white rounded-2xl border border-massar-border p-5 sm:p-6 shadow-xs">
       <h2 class="text-base font-extrabold text-massar-navy mb-4 flex items-center gap-2"><i class="fa-solid fa-spell-check text-massar-teal"></i><span>${esc(t('glossTitle'))}</span></h2>

@@ -16,9 +16,9 @@ const PUSH_TEXT = {
 };
 
 const SUB_NOTE = {
-  ar: d => `تنبيه: ينتهي اشتراك مؤسستكم خلال ${d} يوماً. يرجى التجديد عبر «لو كيوسك».`,
+  ar: d => `تنبيه: ينتهي اشتراك مؤسستكم خلال ${d} يوماً. يرجى التجديد عبر «الكشك».`,
   fr: d => `Attention : l’abonnement de votre institution expire dans ${d} jour(s). Renouvelez-le via Le Kiosque.`,
-  en: d => `Notice: your institution’s subscription expires in ${d} day(s). Renew it via Le Kiosque.`,
+  en: d => `Notice: your institution’s subscription expires in ${d} day(s). Renew it through the Kiosk.`,
 };
 
 async function digestForUser(user, inst) {

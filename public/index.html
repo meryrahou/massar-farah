@@ -109,8 +109,7 @@
       <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
         <button onclick="openKiosqueView()" class="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-massar-tealSoft text-massar-teal hover:bg-massar-teal hover:text-white transition-colors border border-massar-teal/20">
           <i class="fa-solid fa-store"></i>
-          <span class="hidden md:inline font-latin">Le Kiosque</span>
-          <span class="hidden sm:inline md:hidden text-[11px]">Kiosque</span>
+          <span class="hidden sm:inline" data-i18n="navKiosque"></span>
         </button>
 
         <button onclick="openGuideView()" class="hidden sm:flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-massar-navy hover:bg-slate-100 transition-colors">
@@ -353,9 +352,9 @@
             <h3 class="text-xl font-extrabold text-massar-navy mb-3" data-i18n="c3Title"></h3>
             <p class="text-sm text-slate-600 leading-relaxed mb-4" data-i18n="c3Desc"></p>
             <div class="space-y-2 mb-5">
-              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2 text-xs"><span class="font-bold text-massar-navy" data-i18n="ref1C"></span><span class="text-slate-500" data-i18n="ref1D"></span></div>
-              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2 text-xs"><span class="font-bold text-massar-navy" data-i18n="ref2C"></span><span class="text-slate-500" data-i18n="ref2D"></span></div>
-              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2 text-xs"><span class="font-bold text-massar-navy" data-i18n="ref3C"></span><span class="text-slate-500" data-i18n="ref3D"></span></div>
+              <a href="/docs/loi-88-09.pdf" target="_blank" rel="noopener" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-massar-teal flex items-center justify-between gap-2 text-xs"><span class="font-bold text-massar-navy"><i class="fa-regular fa-file-pdf text-rose-600 rtl:ml-1 ltr:mr-1"></i><span data-i18n="ref1C"></span></span><span class="text-slate-500" data-i18n="ref1D"></span></a>
+              <a href="/docs/circulaire-37-annexe.pdf" target="_blank" rel="noopener" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-massar-teal flex items-center justify-between gap-2 text-xs"><span class="font-bold text-massar-navy"><i class="fa-regular fa-file-pdf text-rose-600 rtl:ml-1 ltr:mr-1"></i><span data-i18n="ref2C"></span></span><span class="text-slate-500" data-i18n="ref2D"></span></a>
+              <a href="/docs/decret-21-121.pdf" target="_blank" rel="noopener" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-massar-teal flex items-center justify-between gap-2 text-xs"><span class="font-bold text-massar-navy"><i class="fa-regular fa-file-pdf text-rose-600 rtl:ml-1 ltr:mr-1"></i><span data-i18n="ref3C"></span></span><span class="text-slate-500" data-i18n="ref3D"></span></a>
             </div>
           </div>
           <button onclick="openGuideView()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-massar-navy hover:text-white text-massar-navy font-bold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2">
@@ -418,6 +417,7 @@
   <script src="/js/core.js"></script>
   <script src="/js/landing.js"></script>
   <script src="/js/pages.js"></script>
+  <script src="/js/excel.js"></script>
   <script src="/js/admin.js"></script>
   <script>boot();</script>
 </body>

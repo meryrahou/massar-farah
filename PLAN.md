@@ -60,3 +60,14 @@ Le Kiosque, activated after payment (CCP / cheque / bank transfer).
 28. [x] Fixes found in production: pasted-token crash, Turso upper-casing a column name ('plan'), Sunday period
 29. [x] Email: Brevo/SMTP support; currently OFF — every screen adapts (direct passwords, admin contact, invoice download)
 30. [ ] Owner to provide: CCP account, invoice company details, VAT; email service (Brevo) in her name when ready
+
+## Round 4 (owner's review, 3 Dec 2026)
+31. [x] Translation audit: no term left in another language or transliterated (Le Kiosque → الكشك / The Kiosk, Le guide pratique → الدليل التطبيقي / Practical Guide, TGDA, CCP…); rendered pages scanned in AR/FR/EN
+32. [x] References: Law 88-09, Circular 37 + annex, Presidential Decree 21-121 open their PDF; ISO 15489 / 30300 open a definition (owner will send final texts); also inside the practical guide
+33. [x] «مخطط التصنيف» / Plan de classement / Classification scheme everywhere; directions blue, services green, tree view
+34. [x] Practical guide: 3 steps (plan de classement → rubriques du tableau de gestion → enregistrement du tableau)
+35. [x] Dashboard: «مسار حياة الوثيقة» / Cycle de vie du document (nothing else changed)
+36. [x] Schedule access: archivists + first responsible see all; each direction/service only its part (server-enforced)
+37. [x] Excel: import (CNAC format tested: 29 plan elements, 116 rules, all linked) and generation; AI mention updated
+38. [x] Lifecycle page: upload-ban banner removed
+39. [ ] Owner to send: ISO 15489 / ISO 30300 definition texts

@@ -196,12 +196,14 @@ function openGuideView() {
   openModal(`
     <div class="space-y-4">
       ${modalHeader(`<i class="fa-solid fa-book-open text-massar-teal rtl:ml-2 ltr:mr-2"></i>${esc(t('guideModalTitle'))}`)}
-      <div class="space-y-3 text-xs sm:text-sm text-slate-700">
-        ${[1, 2, 3].map(i => `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><span class="font-extrabold text-massar-navy">${esc(t(`step${i}T`))}</span><p class="text-xs text-slate-600 mt-1">${esc(t(`step${i}D`))}</p></div>`).join('')}
+      ${guideStepsHtml({ compact: true })}
+      <div class="space-y-3 pt-2 border-t border-slate-100">
+        <h3 class="text-base font-extrabold text-massar-navy pt-3">${esc(t('refTitle'))}</h3>
+        ${referencesHtml({ compact: true })}
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">${esc(t('close'))}</button>
         <button onclick="closeModal(); focusAuthBox('login');" class="px-4 py-2 rounded-xl bg-massar-teal text-white text-xs font-bold">${esc(t('tabLogin'))}</button>
       </div>
-    </div>`);
+    </div>`, true);
 }
