@@ -1,0 +1,180 @@
+'use strict';
+// Browser tests: the real interface, clicked like a user would. Server: test/e2e/serve.js (fresh demo data).
+const { test, expect } = require('@playwright/test');
+const { DEMO_PASSWORD, ADMIN } = require('../helpers');
+
+/** Open MASSAR signed in as `email` (default: the demo archive director), in `lang`, with no stray page errors. */
+async function signIn(page, { email = 'demo@massar.dz', lang = 'ar', theme = 'light' } = {}) {
+  page.errors = [];
+  page.on('pageerror', e => page.errors.push(e.message));
+  await page.addInitScript(([l, t]) => { localStorage.setItem('massar_lang', l); localStorage.setItem('massar_theme', t); }, [lang, theme]);
+  await page.goto('/');
+  const password = email === ADMIN.email ? ADMIN.password : DEMO_PASSWORD;
+  const res = await page.request.post('/api/auth/login', { data: { email, password } });
+  expect(res.status()).toBe(200);
+  await page.request.put('/api/auth/lang', { data: { lang } });
+  await page.reload();
+  await expect(page.locator('#workspaceView')).toBeVisible();
+  await page.waitForFunction(() => typeof S !== 'undefined' && S.view && document.querySelector('#moduleContainer > *'));
+}
+const go = (page, view) => page.evaluate(v => navigateTo(v), view);
+const noErrors = page => expect(page.errors, 'no JavaScript errors').toEqual([]);
+
+test('every page opens without errors in Arabic, French and English', async ({ page }) => {
+  for (const lang of ['ar', 'fr', 'en']) {
+    await signIn(page, { lang });
+    for (const view of ['dashboard', 'structure', 'tgda', 'lifecycle', 'workflow', 'reports', 'references', 'guide', 'kiosque', 'settings']) {
+      await go(page, view);
+      await expect(page.locator('#moduleContainer h1').first()).toBeVisible();
+    }
+    expect(await page.evaluate(() => document.documentElement.dir)).toBe(lang === 'ar' ? 'rtl' : 'ltr');
+  }
+  noErrors(page);
+});
+
+test('search (Ctrl+K) opens the exact card, beyond the first 20 rows', async ({ page }) => {
+  await signIn(page);
+  const card = await page.evaluate(async () => (await (await fetch('/api/app/cards')).json()).cards[30]);
+  await page.keyboard.press('Control+k');
+  await expect(page.locator('#globalSearchInput')).toBeFocused();
+  await page.locator('#globalSearchInput').fill(card.ref_code);
+  await expect(page.locator('#globalSearchResults .search-item').first()).toContainText(card.ref_code);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#cardDrawer header')).toContainText(card.ref_code);
+  await expect(page.locator(`#cardsBody tr[data-card="${card.id}"]`)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#cardDrawer')).toHaveCount(0);
+  noErrors(page);
+});
+
+test('dashboard counters open the matching cards', async ({ page }) => {
+  await signIn(page, { lang: 'en' });
+  const d = await page.evaluate(async () => (await (await fetch('/api/app/dashboard')).json()));
+  await page.click(`button[onclick="openLifecycleWith({ status: 'near' })"]`);
+  await expect(page.locator('#lcCount')).toContainText(`(${d.kpis.near})`);
+  await expect(page.locator('#lcActive')).toBeVisible();
+  await go(page, 'dashboard');
+  await page.click(`button[onclick="openLifecycleWith({ phase: 'intermediate' })"]`);
+  await expect(page.locator('#lcCount')).toContainText(`(${d.phases.intermediate})`);
+  await page.click('#lcActive button[onclick="clearLcFilters()"]');
+  await expect(page.locator('#lcCount')).toContainText(`(${d.total})`);
+  noErrors(page);
+});
+
+test('lifecycle: sorting, filters and "show more"', async ({ page }) => {
+  await signIn(page, { lang: 'fr' });
+  await go(page, 'lifecycle');
+  await expect(page.locator('#cardsBody tr[data-card]:visible')).toHaveCount(20);
+  await page.click('#cardsMoreSlot button:has-text("Afficher plus")');
+  await expect(page.locator('#cardsBody tr[data-card]:visible')).toHaveCount(40);
+  await page.click(`#lcHead button[onclick="sortLc('due')"]`);
+  const due = await page.$$eval('#cardsBody tr[data-card]', rows => rows.map(r => cardsCache.find(c => c.id === Number(r.dataset.card)).dueYear));
+  expect(due).toEqual([...due].sort((a, b) => a - b));
+  await page.click(`#lcHead button[onclick="sortLc('due')"]`);
+  const desc = await page.$$eval('#cardsBody tr[data-card]', rows => rows.map(r => cardsCache.find(c => c.id === Number(r.dataset.card)).dueYear));
+  expect(desc).toEqual([...desc].sort((a, b) => b - a));
+  await page.selectOption('#lcDisp', 'permanent');
+  const n = await page.evaluate(() => cardsCache.filter(c => c.disposition === 'permanent').length);
+  await expect(page.locator('#lcCount')).toContainText(`(${n})`);
+  noErrors(page);
+});
+
+test('notifications: new-only badge, filters, and "show card"', async ({ page }) => {
+  await signIn(page);
+  const badge = page.locator('#headerAlertBadge');
+  await expect(badge).toBeVisible();
+  await page.click('#bellBtn');
+  await expect(page.locator('#bellPanel')).toBeVisible();
+  await expect(badge).toBeHidden();
+  await page.click('#bellPanel button[onclick="setBellFilter(\'due\')"]');
+  await expect(page.locator('#bellPanel')).toBeVisible();                      // re-rendering keeps it open
+  const items = page.locator('#bellPanel [onclick^="bellOpenCard"]');
+  const first = await items.first().getAttribute('onclick');
+  const id = Number(first.match(/bellOpenCard\((\d+)/)[1]);
+  await page.locator('#bellPanel button[onclick^="event.stopPropagation(); bellOpenCard"]').first().click();
+  await expect(page.locator('#cardDrawer')).toBeVisible();
+  await expect(page.locator(`[data-card="${id}"]`).first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await go(page, 'dashboard');
+  await expect(badge).toBeHidden();                                             // stays at zero after a page change
+  noErrors(page);
+});
+
+test('card panel: edit from the panel refreshes it and adds to its history', async ({ page }) => {
+  await signIn(page);
+  await go(page, 'lifecycle');
+  const row = page.locator('#cardsBody tr[data-card]:has(button[onclick^="openCardModal"])').first();
+  await row.locator('td').nth(1).click();
+  const drawer = page.locator('#cardDrawer');
+  await expect(drawer.locator('footer button[onclick^="drawerEdit"]')).toBeVisible();
+  const before = await drawer.locator('section:last-of-type li').count();
+  await drawer.locator('footer button[onclick^="drawerEdit"]').click();
+  await page.fill('#cardForm [name=location]', 'Salle E2E — étagère 9');
+  await page.click('#cardForm [type=submit]');
+  await expect(page.locator('#cardDrawer')).toContainText('Salle E2E — étagère 9');
+  await expect(page.locator('#cardDrawer section:last-of-type li')).toHaveCount(before + 1);
+  noErrors(page);
+});
+
+test('batch approval of selected cards under one record', async ({ page }) => {
+  await signIn(page, { lang: 'en' });
+  await go(page, 'workflow');
+  await expect(page.locator('#wfQueue .wf-item').first()).toBeVisible();
+  const total = await page.evaluate(() => workflowCache.length);
+  const boxes = page.locator('#wfQueue input[data-sel]:not([disabled])');
+  await boxes.nth(0).check();
+  await boxes.nth(1).check();
+  await expect(page.locator('#wfBar')).toContainText('2 card(s) selected');
+  await page.click('#wfBar button[onclick="openBatchApproveModal()"]');
+  await page.fill('#batchApproveForm [name=note]', 'E2E record 2026/1');
+  await page.click('#batchApproveForm [type=submit]');
+  await expect(page.locator('#wfBar')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => workflowCache.length)).toBe(total - 2);
+  noErrors(page);
+});
+
+test('audit trail: filters and opening a card from a row', async ({ page }) => {
+  await signIn(page, { lang: 'en' });
+  await go(page, 'workflow');
+  await expect(page.locator('#auCount')).toContainText('recorded operation');
+  await page.selectOption('#auCat', 'card');
+  await expect(page.locator('#auCount')).toContainText('match the filters');
+  const cats = await page.$$eval('#auditBody tr td:nth-child(4)', x => [...new Set(x.map(e => e.textContent.trim()))]);
+  expect(cats).toHaveLength(1);
+  await page.locator('#auditBody tr[onclick]').first().click();
+  await expect(page.locator('#cardDrawer header')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.fill('#auFrom', '2099-01-01');
+  await page.dispatchEvent('#auFrom', 'change');
+  await expect(page.locator('#auditBody')).toContainText('No operations match');
+  await page.click('#auditBody button[onclick="clearAuditFilters()"]');
+  await expect(page.locator('#auCount')).toContainText('recorded operation');
+  noErrors(page);
+});
+
+test('getting-started checklist guides a brand-new institution', async ({ page, request }) => {
+  // the platform admin activates a new institution and sets its admin's password
+  const tag = Date.now().toString(36);
+  const email = `e2e-${tag}@example.dz`;
+  expect((await request.post('/api/auth/login', { data: { email: ADMIN.email, password: ADMIN.password } })).status()).toBe(200);
+  const req = await (await request.post('/api/requests', { data: { org_name: `Institution E2E ${tag}`, org_type: 'public_institution', contact_name: 'Admin E2E', email, phone: '0550000002', plan: '1y', lang: 'en' } })).json();
+  const r = (await (await request.get('/api/admin/overview')).json()).requests.find(x => x.ref === req.ref);
+  const act = await (await request.post(`/api/admin/requests/${r.id}/activate`, { data: { payment_method: 'ccp' } })).json();
+  expect((await request.post(`/api/admin/users/${act.admin_user_id}/password`, { data: { password: DEMO_PASSWORD } })).status()).toBe(200);
+
+  await signIn(page, { email, lang: 'en' });
+  const list = page.locator('#setupChecklist');
+  await expect(list).toContainText('0 of 6 steps done');
+  await list.locator('li[data-step="plan"] button').click();
+  await expect(page.locator('#customModalContent form')).toBeVisible();          // classification form opened
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => fetch('/api/app/units', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: '1', name: 'General directorate', type: 'directorate', correspondent: 'Mr Test' }) }));
+  await go(page, 'dashboard');
+  await expect(list).toContainText('2 of 6 steps done');                          // element + its correspondent
+  await list.locator('button[onclick="hideSetupChecklist()"]').click();
+  await expect(list).toHaveCount(0);
+  await go(page, 'guide');
+  await page.click('button[onclick="showSetupChecklist()"]');
+  await expect(page.locator('#setupChecklist')).toBeVisible();
+  noErrors(page);
+});

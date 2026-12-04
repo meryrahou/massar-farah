@@ -18,6 +18,7 @@
   <img alt="SQLite / Turso" src="https://img.shields.io/badge/database-SQLite%20%7C%20Turso-0F4C81?logo=sqlite&logoColor=white" />
   <img alt="Arabic · French · English" src="https://img.shields.io/badge/languages-AR%20%C2%B7%20FR%20%C2%B7%20EN-1FA3A6" />
   <img alt="Hosted on Render" src="https://img.shields.io/badge/hosted%20on-Render-46E3B7?logo=render&logoColor=white" />
+  <a href="https://github.com/meryrahou/massar-farah/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/meryrahou/massar-farah/actions/workflows/tests.yml/badge.svg" /></a>
 </p>
 
 ---
@@ -158,6 +159,19 @@ prints a `https://….trycloudflare.com` link that works while the window is ope
 
 ---
 
+## Tests
+| Command | What it checks | Time |
+|---|---|---|
+| `npm test` | due-date engine, logins and rate limits, roles and scopes, card history, batch approval, audit filters, search, setup checklist, platform-admin settings, demo auto-reload — against a real server | ~6 s |
+| `npm run test:e2e` | the interface in a real browser: every page in AR/FR/EN, search → card, dashboard → filtered list, sorting, “show more”, notifications, card panel edits, batch approval, audit filters, getting-started checklist | ~20 s |
+| `npm run test:all` | both | |
+
+Each run starts its own MASSAR server on a throw-away database with fresh demo data — your `.env` and your data are
+never used. Browser tests need Chromium once: `npx playwright install chromium`. Both suites run on GitHub Actions on
+every push (`.github/workflows/tests.yml`); when a browser test fails, its screenshots and trace are attached to the run.
+
+---
+
 ## Hosting (Render + Turso, both free)
 Live at **https://massar-f94f.onrender.com**. Render's free plan sleeps when idle and wipes its disk, so the data lives in **Turso**.
 
@@ -228,6 +242,7 @@ public/                the interface (Tailwind, Font Awesome, Cairo/Inter)
   js/excel.js          Excel import / generation   ·   js/admin.js platform console
   js/i18n.js           all interface text in AR / FR / EN
   docs/                legal texts (PDF)
+test/                  npm test (API + engine) · test/e2e/ browser tests (Playwright)
 scripts/launch.js      one-command launcher (run.command / share.command)
 render.yaml            Render blueprint
 docs/screenshots/      images used in this README

@@ -32,7 +32,10 @@
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "seed:demo": "node server/seed.js --demo",
-    "digest:now": "node server/digest.js --run-now"
+    "digest:now": "node server/digest.js --run-now",
+    "test": "node --test \"test/*.test.js\"",
+    "test:e2e": "playwright test",
+    "test:all": "npm test && npm run test:e2e"
   },
   "dependencies": {
     "arabic-persian-reshaper": "^1.0.1",
@@ -46,5 +49,8 @@
     "nodemailer": "^10.6.2",
     "pdfkit": "^0.20.2",
     "web-push": "^4.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
   }
 }

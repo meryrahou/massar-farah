@@ -30,6 +30,9 @@ async function sendProforma(res, r) {
 const router = express.Router();
 
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'too_many_attempts' } });
+// The demo button guesses no password, so it gets its own, much larger allowance: a class or a meeting on one
+// network (one public address) can all open the demo without locking each other — or real users — out.
+const demoLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false, message: { error: 'too_many_attempts' } });
 const formLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { error: 'too_many_attempts' } });
 
 const ORG_TYPES = ['central_admin', 'local_authority', 'public_institution', 'private_company', 'multinational'];
@@ -74,7 +77,7 @@ router.post('/auth/login', authLimiter, wrap((req, res) => {
   res.json(mePayload(user));
 }));
 
-router.post('/auth/demo', authLimiter, wrap((req, res) => {
+router.post('/auth/demo', demoLimiter, wrap((req, res) => {
   if (process.env.DEMO_ENABLED !== 'true') throw new HttpError(404, 'not_found');
   const user = get("SELECT * FROM users WHERE email = ?", process.env.DEMO_EMAIL || 'demo@massar.dz');
   if (!user) throw new HttpError(404, 'not_found');

@@ -104,6 +104,10 @@ Le Kiosque, activated after payment (CCP / cheque / bank transfer).
 54. [x] Every feature tested end to end in a browser (AR/FR/EN, light/dark, roles and scopes), re-tested for
     regressions, and verified on the live site
 55. [x] README rewritten (live link, screenshots, features), CHANGELOG added
+56. [x] Platform admin login follows `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` on every start (changing them on Render
+    used to have no effect)
+57. [x] Demo button: its own login allowance (300 / 15 min per address); password login unchanged (20 / 15 min)
+58. [x] Automated tests: `npm test` (API + engine, 17) and `npm run test:e2e` (browser, 9), GitHub Actions on every push
 
 ## Still open
 - Owner to send: ISO 15489 / ISO 30300 definition texts (#39)

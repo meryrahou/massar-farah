@@ -6,6 +6,10 @@ Requirements and work rounds: [`PLAN.md`](PLAN.md).
 ## 2026-12-04 — Navigation, approval workflow, notifications
 
 ### Added
+- **Automated tests** — `npm test` (17 API and engine tests against a real server on a throw-away database) and
+  `npm run test:e2e` (9 browser tests with Playwright); both run on GitHub Actions on every push.
+- The demo button has its own login allowance (300 per 15 minutes per address), so a class or a meeting on one
+  network can all open the demo; the password login keeps its strict limit (20 per 15 minutes).
 - **Card detail panel** — opens from any card (lifecycle list, approval queue, dashboard, search, notifications,
   `#/lifecycle/card/<id>` links): lifecycle steps and formula, final approval record, rule and producing unit
   (each opens its row), location, author, full history from the audit trail; approve / edit / delete / copy link
