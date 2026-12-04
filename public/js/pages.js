@@ -485,7 +485,7 @@ const LC_COLS = [
   { key: 'status', label: 'th_stageStatus', get: c => URGENCY[c.status], num: true, center: true },
 ];
 /** Open one card (dashboard alerts, workflow, lifecycle rows). */
-function openCardFromList(id) { goToCard(id); }
+function openCardFromList(id) { openCardDrawer(id); }
 
 /** Open the lifecycle list with a given filter (used by the dashboard). */
 function openLifecycleWith(f = {}) {
@@ -555,7 +555,7 @@ function drawCards() {
   drawLcActive();
   body.innerHTML = list.length ? capped(list.map(c => {
     const act = c.stage === 'approved' ? parseJson(c.action_taken) : null;
-    return `<tr data-card="${c.id}" class="hover:bg-slate-50 transition-colors align-top">
+    return `<tr data-card="${c.id}" onclick="if (!event.target.closest('button')) openCardDrawer(${c.id})" class="hover:bg-slate-50 transition-colors align-top cursor-pointer">
     <td class="py-3 px-3 font-latin font-extrabold text-massar-navy whitespace-nowrap">${esc(c.ref_code)}</td>
     <td class="py-3 px-3 font-bold text-slate-800 min-w-[200px]">${esc(c.subject)}</td>
     <td class="py-3 px-3"><span class="px-2 py-0.5 rounded bg-massar-tealSoft text-massar-teal font-bold text-[11px]">${esc(t('ruleN', { c: c.rule_code }))}</span><div class="text-slate-600 mt-1">${esc(c.unit_name)}</div></td>
@@ -607,7 +607,8 @@ async function openCardModal(id) {
   bindForm('cardForm', async d => {
     if (c) await api('PUT', `/api/app/cards/${c.id}`, d); else await api('POST', '/api/app/cards', d);
     closeModal(); showToast(t(c ? 'cardUpdated' : 'cardAdded'));
-    if (S.view === 'lifecycle') renderCurrentModule(); else navigateTo('lifecycle');
+    if (c && S.reopenCard === c.id) { await renderCurrentModule(); reopenCardDrawer(); }
+    else if (S.view === 'lifecycle') renderCurrentModule(); else navigateTo('lifecycle');
     refreshBell();
   });
 }
@@ -633,9 +634,167 @@ function deleteCard(id) {
   confirmDialog({
     title: t('delCardTitle'), message: esc(t('delCardConfirm', { r: c.ref_code })), confirmLabel: t('del'),
     onConfirm: async () => {
-      try { await api('DELETE', `/api/app/cards/${id}`); closeModal(); showToast(t('cardDeleted')); renderCurrentModule(); refreshBell(); } catch (e) { toastErr(e); }
+      try {
+        await api('DELETE', `/api/app/cards/${id}`); closeModal(); showToast(t('cardDeleted'));
+        if (drawerCardId === id) closeCardDrawer();
+        cardsCache = cardsCache.filter(x => x.id !== id);
+        renderCurrentModule(); refreshBell();
+      } catch (e) { toastErr(e); }
     },
   });
+}
+
+// =========================================================================
+// CARD DETAIL PANEL — everything about one record card, with its history
+// =========================================================================
+const AUDIT_ICON = {
+  'card.created': 'fa-plus text-massar-teal bg-massar-tealSoft', 'card.updated': 'fa-pen text-sky-700 bg-sky-50',
+  'card.approved': 'fa-stamp text-emerald-700 bg-emerald-50', 'card.deleted': 'fa-trash-can text-rose-600 bg-rose-50',
+};
+let drawerCardId = null;
+
+function closeCardDrawer() {
+  const root = document.getElementById('cardDrawer');
+  if (!root) return;
+  drawerCardId = null;
+  root.id = '';                                   // a panel opened right away gets a fresh element
+  root.querySelector('[data-panel]').classList.add('rtl:-translate-x-full', 'ltr:translate-x-full');
+  root.querySelector('[data-backdrop]').classList.add('opacity-0');
+  setTimeout(() => root.remove(), 200);
+}
+
+async function openCardDrawer(id) {
+  drawerCardId = id;
+  let root = document.getElementById('cardDrawer');
+  if (!root) {
+    root = document.createElement('div');
+    root.id = 'cardDrawer';
+    root.className = 'fixed inset-0 z-40 no-print';
+    root.innerHTML = `<div data-backdrop onclick="closeCardDrawer()" class="absolute inset-0 bg-slate-900/40 opacity-0 transition-opacity duration-200"></div>
+      <aside data-panel role="dialog" aria-modal="true" class="absolute top-0 bottom-0 rtl:left-0 ltr:right-0 w-full max-w-[560px] bg-white shadow-2xl flex flex-col transition-transform duration-200 rtl:-translate-x-full ltr:translate-x-full">
+        <div class="flex-1 flex items-center justify-center text-sm text-slate-400"><i class="fa-solid fa-circle-notch fa-spin"></i></div></aside>`;
+    document.body.appendChild(root);
+    requestAnimationFrame(() => {
+      root.querySelector('[data-backdrop]').classList.remove('opacity-0');
+      root.querySelector('[data-panel]').classList.remove('rtl:-translate-x-full', 'ltr:translate-x-full');
+    });
+  }
+  let data;
+  try { data = await api('GET', `/api/app/cards/${id}`); } catch (e) {
+    if (drawerCardId === id) { closeCardDrawer(); toastErr(e); }
+    return;
+  }
+  if (drawerCardId !== id) return;                       // another card was opened meanwhile
+  // keep the page caches aware of this card so edit / approve / delete work from any page
+  const i = cardsCache.findIndex(x => x.id === id);
+  if (i >= 0) cardsCache[i] = { ...cardsCache[i], ...data.card }; else cardsCache.push(data.card);
+  root.querySelector('[data-panel]').innerHTML = cardDrawerHtml(data);
+  root.querySelector('[data-close]')?.focus();
+}
+
+function cardDrawerHtml({ card: c, rule, unit, history, year }) {
+  const approved = c.stage === 'approved';
+  const act = approved ? parseJson(c.action_taken) : null;
+  const canEdit = can('cards.write') && !approved && subActive();
+  const canDel = can('cards.delete') && !approved && subActive();
+  const canApprove = can('workflow.approve') && !approved && c.yearsRemaining <= 0 && subActive();
+  const yr = c.yearsRemaining;
+  const when = approved ? t('cdApprovedOn', { d: fmtDate(c.approved_at) }) : yr < 0 ? t('bellLateBy', { n: -yr }) : yr === 0 ? t('bellDueNow') : t('cdYearsLeft', { n: yr });
+  const created = history.find(h => parseJson(h.action).k === 'card.created');
+  const author = c.author_name || created?.user_name || t('none');
+
+  // lifecycle steps: closing → intermediate → final due → disposition
+  const steps = [
+    { label: t('cdStepClosed'), y: c.closing_year, done: year >= c.closing_year, icon: 'fa-folder-closed' },
+    { label: t('cdStepIntermediate'), y: c.transitionYear, done: year >= c.transitionYear, icon: 'fa-boxes-stacked' },
+    { label: t('cdStepDue'), y: c.dueYear, done: year >= c.dueYear, icon: 'fa-hourglass-end', warn: !approved && year >= c.dueYear },
+    { label: t('disp_' + c.disposition), y: approved ? String(c.approved_at || '').slice(0, 4) : '—', done: approved, icon: c.disposition === 'permanent' ? 'fa-landmark' : c.disposition === 'sampling' ? 'fa-filter' : 'fa-recycle' },
+  ];
+  const stepper = `<ol class="grid grid-cols-4 gap-1 relative">
+    ${steps.map((st, i) => `<li class="relative flex flex-col items-center text-center">
+      ${i < steps.length - 1 ? `<span class="absolute top-4 rtl:right-1/2 ltr:left-1/2 w-full h-0.5 ${steps[i + 1].done ? 'bg-massar-teal' : 'bg-slate-200'}"></span>` : ''}
+      <span class="relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-xs ${st.warn ? 'bg-rose-500 text-white ring-4 ring-rose-100' : st.done ? 'bg-massar-teal text-white' : 'bg-white border-2 border-slate-200 text-slate-400'}"><i class="fa-solid ${st.icon}"></i></span>
+      <span class="mt-1.5 text-[10px] font-bold text-slate-500 leading-tight">${esc(st.label)}</span>
+      <span class="text-xs font-extrabold font-latin ${st.warn ? 'text-rose-600' : 'text-massar-navy'}">${esc(st.y)}</span></li>`).join('')}
+  </ol>`;
+
+  const row = (label, value) => `<div class="py-2.5 grid grid-cols-[9rem_1fr] gap-3 text-xs"><dt class="text-slate-500 font-semibold">${esc(label)}</dt><dd class="text-massar-navy font-bold min-w-0">${value}</dd></div>`;
+  const linkBtn = (onclick, label) => `<button type="button" onclick="${onclick}" class="text-massar-teal hover:underline font-bold text-start">${label}</button>`;
+
+  const hist = history.length ? `<ol class="relative space-y-4 before:absolute before:top-2 before:bottom-2 rtl:before:right-[15px] ltr:before:left-[15px] before:w-px before:bg-slate-200">
+    ${history.map(h => {
+      const k = parseJson(h.action).k;
+      const [ic, ...tone] = (AUDIT_ICON[k] || 'fa-circle-info text-slate-500 bg-slate-100').split(' ');
+      return `<li class="relative flex gap-3">
+        <span class="relative z-10 w-8 h-8 rounded-full ${tone.join(' ')} flex items-center justify-center text-[11px] shrink-0 ring-4 ring-white"><i class="fa-solid ${ic}"></i></span>
+        <div class="min-w-0 pt-0.5"><div class="text-xs text-slate-700">${auditText(h.action)}</div>
+          <div class="text-[11px] text-slate-400 mt-0.5"><span class="font-bold text-slate-500">${esc(h.user_name || 'MASSAR')}</span> • <span title="${esc(fmtDate(h.created_at, true))}">${esc(relTime(h.created_at))}</span></div></div></li>`;
+    }).join('')}</ol>` : `<p class="text-xs text-slate-500">${esc(t('cdNoHistory'))}</p>`;
+
+  return `
+    <header class="p-5 border-b border-slate-100 flex items-start gap-3">
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-2"><span class="font-latin text-lg font-extrabold text-massar-navy">${esc(c.ref_code)}</span>${statusBadge(c.status)}
+          ${approved ? `<span class="text-[11px] text-slate-500"><i class="fa-solid fa-lock"></i> ${esc(t('locked'))}</span>` : ''}</div>
+        <h2 class="text-sm font-bold text-slate-700 mt-1">${esc(c.subject)}</h2>
+        <div class="text-[11px] font-bold mt-1 ${approved ? 'text-emerald-700' : yr < 0 ? 'text-rose-600' : yr === 0 ? 'text-amber-700' : 'text-slate-500'}">${esc(t('phase_' + c.phase))} • ${esc(when)}</div>
+      </div>
+      <button type="button" onclick="copyCardLink(${c.id})" title="${esc(t('cdCopyLink'))}" class="w-9 h-9 rounded-xl border border-slate-200 hover:border-massar-teal hover:text-massar-teal text-slate-500 flex items-center justify-center"><i class="fa-solid fa-link text-xs"></i></button>
+      <button type="button" data-close onclick="closeCardDrawer()" title="${esc(t('close'))}" class="w-9 h-9 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+    </header>
+    <div class="flex-1 overflow-y-auto p-5 space-y-6">
+      <section class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+        <h3 class="text-xs font-extrabold text-massar-navy mb-4 flex items-center gap-2"><i class="fa-solid fa-route text-massar-teal"></i>${esc(t('cdLifecycle'))}</h3>
+        ${stepper}
+        <p class="text-[11px] text-slate-500 mt-4 text-center">${esc(t('cdFormula', { y: c.closing_year, cy: c.current_years, iy: c.intermediate_years, due: c.dueYear }))}</p>
+      </section>
+      ${approved ? `<section class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+        <div class="font-extrabold text-emerald-800 flex items-center gap-2"><i class="fa-solid fa-stamp"></i>${esc(t('cdApproval'))}</div>
+        <div class="text-emerald-900">${esc(t('approve_' + c.disposition))} — ${esc(t('cdApprovedBy', { u: c.approved_by || '', d: fmtDate(c.approved_at, true) }))}</div>
+        ${act?.note ? `<div class="text-emerald-900"><strong>${esc(t('cdPv'))}</strong> ${esc(act.note)}</div>` : ''}
+      </section>` : ''}
+      <section>
+        <h3 class="text-xs font-extrabold text-massar-navy mb-1 flex items-center gap-2"><i class="fa-solid fa-circle-info text-massar-teal"></i>${esc(t('cdDetails'))}</h3>
+        <dl class="divide-y divide-slate-100">
+          ${row(t('cdRule'), rule ? `${linkBtn(`closeCardDrawer(); jumpTo('tgda', '[data-rule=&quot;${rule.id}&quot;]')`, `<span class="font-latin">${esc(rule.code)}</span> — ${esc(rule.title)}`)}` : t('none'))}
+          ${row(t('cdDurations'), esc(t('cdDurationsVal', { cy: c.current_years, iy: c.intermediate_years, n: c.current_years + c.intermediate_years })))}
+          ${row(t('th_disp'), esc(t('disp_' + c.disposition)))}
+          ${rule?.historical_value ? row(t('th_histValue'), esc(rule.historical_value)) : ''}
+          ${row(t('cdUnit'), unit ? `${linkBtn(`closeCardDrawer(); jumpTo('structure', '[data-unit=&quot;${unit.id}&quot;]')`, `${esc(unit.name)} <span class="font-latin text-slate-400">(${esc(unit.code)})</span>`)}${unit.parent_name ? `<div class="text-[11px] text-slate-500 font-semibold mt-0.5">${esc(t('cdUnder', { p: unit.parent_name }))}</div>` : ''}${unit.correspondent ? `<div class="text-[11px] text-slate-500 font-semibold"><i class="fa-regular fa-user"></i> ${esc(unit.correspondent)}</div>` : ''}` : t('none'))}
+          ${row(t('th_location'), c.location ? `<i class="fa-solid fa-location-dot text-massar-teal"></i> ${esc(c.location)}` : esc(t('none')))}
+          ${row(t('cdCreated'), `${esc(author)} <span class="text-slate-400 font-semibold">• ${esc(fmtDate(c.created_at))}</span>`)}
+          ${c.updated_at && c.updated_at !== c.created_at ? row(t('cdUpdated'), `<span title="${esc(fmtDate(c.updated_at, true))}">${esc(relTime(c.updated_at))}</span>`) : ''}
+        </dl>
+      </section>
+      <section>
+        <h3 class="text-xs font-extrabold text-massar-navy mb-3 flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left text-massar-teal"></i>${esc(t('cdHistory'))} <span class="font-latin text-slate-400">(${history.length})</span></h3>
+        ${hist}
+      </section>
+    </div>
+    <footer class="p-4 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center gap-2">
+      ${canApprove ? `<button type="button" onclick="drawerApprove(${c.id})" class="px-4 py-2 rounded-xl bg-massar-teal hover:bg-massar-tealLight text-white text-xs font-bold flex items-center gap-1.5"><i class="fa-solid fa-stamp"></i>${esc(t('approve_' + c.disposition))}</button>` : ''}
+      ${canEdit ? `<button type="button" onclick="drawerEdit(${c.id})" class="px-4 py-2 rounded-xl bg-massar-navy hover:bg-massar-navyDark text-white text-xs font-bold flex items-center gap-1.5"><i class="fa-regular fa-pen-to-square"></i>${esc(t('edit'))}</button>` : ''}
+      <button type="button" onclick="closeCardDrawer(); goToCard(${c.id}, false, false)" class="px-4 py-2 rounded-xl border border-slate-300 hover:border-massar-teal text-massar-navy text-xs font-bold flex items-center gap-1.5"><i class="fa-solid fa-location-crosshairs"></i>${esc(t('cdShowInList'))}</button>
+      ${canDel ? `<button type="button" onclick="deleteCard(${c.id})" class="ms-auto px-3 py-2 rounded-xl border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-bold flex items-center gap-1.5"><i class="fa-regular fa-trash-can"></i>${esc(t('del'))}</button>` : ''}
+    </footer>`;
+}
+
+async function jumpTo(view, selector) { await navigateTo(view); revealAndFlash(selector); }
+function copyCardLink(id) {
+  const url = `${location.origin}/#/lifecycle/card/${id}`;
+  (navigator.clipboard?.writeText(url) || Promise.reject()).then(() => showToast(t('cdLinkCopied'))).catch(() => window.prompt(t('cdCopyLink'), url));
+}
+function drawerEdit(id) { S.reopenCard = id; openCardModal(id); }
+function drawerApprove(id) {
+  const c = cardsCache.find(x => x.id === id);
+  if (c && !workflowCache.some(x => x.id === id)) workflowCache.push(c);
+  S.reopenCard = id;
+  openApproveModal(id);
+}
+/** After an edit or approval made from the panel, show the panel again with fresh data. */
+function reopenCardDrawer() {
+  const id = S.reopenCard; S.reopenCard = null;
+  if (id && document.getElementById('cardDrawer')) openCardDrawer(id);
 }
 
 // =========================================================================
@@ -656,7 +815,7 @@ async function renderWorkflow() {
       <h2 class="text-base font-extrabold text-massar-navy mb-4 flex items-center gap-2"><i class="fa-solid fa-clipboard-check text-massar-teal"></i><span>${esc(t('wfQueue', { n: pending.length }))}</span></h2>
       ${pending.length ? `<div id="wfQueue" class="space-y-3">${capped(pending.map(item => `
         <div data-card="${item.id}" class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div class="space-y-1">
+          <div class="space-y-1 cursor-pointer group" onclick="openCardDrawer(${item.id})" title="${esc(t('cdOpen'))}">
             <div class="flex flex-wrap items-center gap-2"><span class="font-latin font-extrabold text-sm text-massar-navy">${esc(item.ref_code)}</span>${statusBadge(item.status)}
               <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-massar-navy text-white">${esc(t('wfDisp', { d: t('disp_' + item.disposition) }))}</span></div>
             <div class="text-sm font-bold text-slate-800">${esc(item.subject)}</div>
@@ -727,7 +886,9 @@ function openApproveModal(id) {
   </form>`);
   bindForm('approveForm', async d => {
     await api('POST', `/api/app/workflow/${id}/approve`, d);
-    closeModal(); showToast(t('approved', { r: ref })); renderCurrentModule(); refreshBell();
+    closeModal(); showToast(t('approved', { r: ref }));
+    await renderCurrentModule(); refreshBell();
+    if (S.reopenCard === id) reopenCardDrawer();
   });
 }
 

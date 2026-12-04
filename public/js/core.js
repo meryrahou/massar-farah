@@ -140,7 +140,12 @@ function closeModal() {
   modal.classList.remove('flex');
   document.getElementById('customModalContent').innerHTML = '';
 }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  // one layer at a time: a dialog first, then the card panel
+  if (!document.getElementById('customModal').classList.contains('hidden')) closeModal();
+  else if (document.getElementById('cardDrawer') && typeof closeCardDrawer === 'function') closeCardDrawer();
+});
 document.getElementById('customModal').addEventListener('mousedown', e => { if (e.target.id === 'customModal') closeModal(); });
 
 function modalHeader(title, sub) {
@@ -285,6 +290,7 @@ function setVisible(id, on) { document.getElementById(id).classList.toggle('hidd
 function resetSessionState() {
   S.session = (S.session || 0) + 1;           // late responses from the old session are ignored
   S.bell = null;
+  if (typeof closeCardDrawer === 'function') closeCardDrawer();
   S.bellLastCount = null; S.bellNew = null; S.bellUnreadIds = null; S.bellTab = 'deadlines';
   S.pushOn = false;
   clearInterval(S.bellTimer);
@@ -345,6 +351,7 @@ function navigateTo(view) {
   const sidebar = document.getElementById('appSidebar');
   if (sidebar.classList.contains('!translate-x-0')) toggleMobileSidebar();
   closeBell();
+  if (typeof closeCardDrawer === 'function') closeCardDrawer();
   const rendered = renderCurrentModule();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   return rendered;
@@ -572,14 +579,16 @@ function revealAndFlash(selector, quiet = false) {
   return true;
 }
 /** Open a record card where it can be acted on: the approval queue for approvers, otherwise the lifecycle list. */
-async function goToCard(id, inWorkflow = false) {
+async function goToCard(id, inWorkflow = false, open = true) {
   if (inWorkflow && can('workflow.approve')) {
     await navigateTo('workflow');
-    if (revealAndFlash(`[data-card="${id}"]`, true)) return true;
+    if (revealAndFlash(`[data-card="${id}"]`, true)) { if (open) openCardDrawer(id); return true; }
   }
   if (typeof lcFilter !== 'undefined') Object.assign(lcFilter, { status: '', unit: '', q: '', phase: '', disp: '' });
   await navigateTo('lifecycle');
-  return revealAndFlash(`[data-card="${id}"]`);
+  const found = revealAndFlash(`[data-card="${id}"]`);
+  if (found && open) openCardDrawer(id);
+  return found;
 }
 /** Internal links ("#/view" or "#/view/card/<id>"), used by notifications, push messages and pasted URLs. */
 function routeTo(path) {

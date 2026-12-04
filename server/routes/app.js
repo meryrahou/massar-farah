@@ -315,6 +315,25 @@ router.delete('/rules/:id', A.requirePerm('rules.write'), wrap((req, res) => {
 // =========================================================================
 router.get('/cards', (req, res) => res.json({ cards: enrichedCards(inst(req), req.user), year: currentYear() }));
 
+/** One card with its rule, producing element, author and full history (detail panel). */
+router.get('/cards/:id', (req, res) => {
+  const c = enrichedCards(inst(req), req.user).find(x => x.id === Number(req.params.id));
+  if (!c) {
+    const exists = get('SELECT id FROM cards WHERE id = ? AND institution_id = ?', req.params.id, inst(req));
+    return res.status(exists ? 403 : 404).json({ error: exists ? 'forbidden' : 'not_found' });
+  }
+  const rule = get('SELECT id, code, title, description, medium, current_years, intermediate_years, disposition, historical_value, notes FROM tgda_rules WHERE id = ?', c.rule_id);
+  const unit = get(`SELECT u.id, u.code, u.name, u.type, u.correspondent, p.name AS parent_name
+                      FROM org_units u LEFT JOIN org_units p ON p.id = u.parent_id WHERE u.id = ?`, c.unit_id);
+  const author = c.created_by ? get('SELECT name FROM users WHERE id = ?', c.created_by) : null;
+  // History: entries recorded with the card id, or (older entries) with its reference code.
+  const history = all(`SELECT id, user_name, category, action, created_at FROM audit_log
+                        WHERE institution_id = ? AND category IN ('card','approval')
+                          AND CASE WHEN json_valid(action) THEN (json_extract(action, '$.p.id') = ? OR json_extract(action, '$.p.ref') = ?) ELSE 0 END
+                        ORDER BY created_at DESC, id DESC LIMIT 200`, inst(req), c.id, c.ref_code);
+  res.json({ card: { ...c, author_name: author?.name || null }, rule, unit, history, year: currentYear() });
+});
+
 function cardInput(req, b) {
   const scope = scopeUnitIds(req.user);
   const rule = get('SELECT * FROM tgda_rules WHERE id = ? AND institution_id = ?', b.rule_id, inst(req));
@@ -348,8 +367,9 @@ router.post('/cards', A.requirePerm('cards.write'), wrap((req, res) => {
   const id = uniqueGuard(() => tx(() => {
     const r = run('INSERT INTO cards(institution_id, ref_code, subject, rule_id, unit_id, closing_year, location, created_by) VALUES (?,?,?,?,?,?,?,?)',
       inst(req), c.ref_code, c.subject, c.rule.id, c.unit_id, c.closing_year, c.location, req.user.id);
-    audit(req.user, inst(req), 'card', J('card.created', { ref: c.ref_code, subject: c.subject, due: calc.dueYear }));
-    return Number(r.lastInsertRowid);
+    const newId = Number(r.lastInsertRowid);
+    audit(req.user, inst(req), 'card', J('card.created', { id: newId, ref: c.ref_code, subject: c.subject, due: calc.dueYear }));
+    return newId;
   }));
   res.json({ id });
 }));
@@ -362,7 +382,7 @@ router.put('/cards/:id', A.requirePerm('cards.write'), wrap((req, res) => {
     run("UPDATE cards SET ref_code=?, subject=?, rule_id=?, unit_id=?, closing_year=?, location=?, updated_at=datetime('now') WHERE id = ?",
       c.ref_code, c.subject, c.rule.id, c.unit_id, c.closing_year, c.location, old.id);
     const changed = ['ref_code', 'subject', 'rule_id', 'unit_id', 'closing_year', 'location'].filter(k => String(old[k] ?? '') !== String(k === 'rule_id' ? c.rule.id : c[k] ?? ''));
-    audit(req.user, inst(req), 'card', J('card.updated', { ref: c.ref_code, fields: changed }));
+    audit(req.user, inst(req), 'card', J('card.updated', { id: old.id, ref: c.ref_code, fields: changed, ...(old.ref_code !== c.ref_code ? { from: old.ref_code } : {}) }));
   }));
   res.json({ ok: true });
 }));
@@ -371,7 +391,7 @@ router.delete('/cards/:id', A.requirePerm('cards.delete'), wrap((req, res) => {
   const c = ownCard(req, req.params.id);
   tx(() => {
     run('DELETE FROM cards WHERE id = ?', c.id);
-    audit(req.user, inst(req), 'card', J('card.deleted', { ref: c.ref_code, subject: c.subject }));
+    audit(req.user, inst(req), 'card', J('card.deleted', { id: c.id, ref: c.ref_code, subject: c.subject }));
   });
   res.json({ ok: true });
 }));
@@ -396,7 +416,7 @@ router.post('/workflow/:id/approve', A.requirePerm('workflow.approve'), wrap((re
   tx(() => {
     run("UPDATE cards SET stage='approved', action_taken=?, approved_by=?, approved_at=datetime('now'), updated_at=datetime('now') WHERE id = ?",
       JSON.stringify({ disp: c.disposition, note }), req.user.name, c.id);
-    audit(req.user, inst(req), 'approval', J('card.approved', { ref: c.ref_code, disp: c.disposition, note }));
+    audit(req.user, inst(req), 'approval', J('card.approved', { id: c.id, ref: c.ref_code, disp: c.disposition, note }));
     // Tell the people concerned (card author, archive director, archivists), with a link to the card itself.
     const recipients = all(`SELECT id FROM users WHERE institution_id = ? AND active = 1 AND id <> ?
                               AND (role IN ('admin','supervisor') OR id = ?)`, inst(req), req.user.id, c.created_by || 0);
