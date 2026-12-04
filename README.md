@@ -24,7 +24,11 @@ Interface in **Arabic, French and English**, light/dark theme.
 |---|---|
 | **Platform admin** (owner) | `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` — on Render: *massar → Environment* |
 | **Demo institution** | the demo button on the home page, or `demo@massar.dz` / `DEMO_PASSWORD` |
+| **Demo team** (same `DEMO_PASSWORD`) | `archiviste@` (archivist) · `dg@` (first responsible) · `rh@` (HR, sees only series 4) · `finances@` (series 2) · `courrier@` (mail service 1.2) · `consultation@` (read-only, series 5) — all `@massar.dz` |
 | **Institution users** | created by the platform admin (*Console → Institutions → Users*) or by an institution admin (*Settings → Users*), with **Set password** |
+
+The demo content (classification plan, 40 rules with durations based on a real Algerian retention schedule,
+~107 record cards in every status) is in `server/demo-data.js`; **Console → Reset demo** reloads it.
 
 Passwords are stored only as secure hashes — nobody can read them back; use **Set password** to issue a new one.
 
