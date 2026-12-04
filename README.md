@@ -194,7 +194,7 @@ Email wording (AR/FR/EN) is in `server/emails/templates.js`.
 ## Configuration (`.env` locally, Render → Environment when hosted)
 | Setting | Purpose |
 |---|---|
-| `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `SUPERADMIN_LANG` | platform admin (created on first start) |
+| `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `SUPERADMIN_LANG` | platform admin login — applied on every start: change them in Render → Environment (the service restarts) and the new email / password work right away |
 | `PLATFORM_ADMIN_EMAIL` | receives “new request” notices; shown as the contact for password help |
 | `PAYMENT_CCP_ACCOUNT`, `PAYMENT_CCP_HOLDER`, `PAYMENT_CHEQUE_PAYEE`, `PAYMENT_CONFIRM_EMAIL` | payment instructions (site, emails, invoice) |
 | `PRICE_1Y`, `PRICE_2Y` | plan prices in DA (default 180 000 / 320 000) |

@@ -21,10 +21,39 @@ function bootstrap() {
   }
 }
 
+/**
+ * The platform admin's login comes from SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD. They are applied on every start,
+ * so changing them (e.g. Render → Environment, which restarts the service) updates the existing account.
+ */
+function syncSuperadmin(u, email, pw) {
+  let changed = false;
+  if (email && email !== u.email) {
+    if (get('SELECT id FROM users WHERE email = ? AND id <> ?', email, u.id)) {
+      console.warn(`[seed] SUPERADMIN_EMAIL ${email} is already used by another account — platform admin kept as ${u.email}`);
+    } else {
+      run('UPDATE users SET email = ? WHERE id = ?', email, u.id);
+      console.log(`[seed] platform admin email changed: ${u.email} → ${email}`);
+      changed = true;
+    }
+  }
+  if (pw && !A.verifyPassword(pw, u.password_hash)) {
+    run('UPDATE users SET password_hash = ? WHERE id = ?', A.hashPassword(pw), u.id);
+    console.log('[seed] platform admin password updated from SUPERADMIN_PASSWORD');
+    if (!A.validatePassword(pw)) console.warn('[seed] SUPERADMIN_PASSWORD is weak: use at least 10 characters with letters and digits');
+    changed = true;
+  }
+  if (!u.active) { run('UPDATE users SET active = 1 WHERE id = ?', u.id); changed = true; }
+  if (changed) run('DELETE FROM sessions WHERE user_id = ?', u.id);    // old sessions end with the old login
+}
+
 function ensureSuperadmin() {
-  if (get("SELECT id FROM users WHERE role = 'superadmin'")) return;
-  const email = (process.env.SUPERADMIN_EMAIL || 'admin@massar.dz').toLowerCase();
-  const pw = process.env.SUPERADMIN_PASSWORD;
+  // Pasted values may carry spaces or line breaks around them.
+  const envEmail = String(process.env.SUPERADMIN_EMAIL || '').trim().toLowerCase();
+  const envPw = process.env.SUPERADMIN_PASSWORD ? String(process.env.SUPERADMIN_PASSWORD).replace(/^\s+|\s+$/g, '') : '';
+  const existing = get("SELECT * FROM users WHERE role = 'superadmin' ORDER BY id LIMIT 1");
+  if (existing) { syncSuperadmin(existing, envEmail, envPw); return; }
+  const email = envEmail || 'admin@massar.dz';
+  const pw = envPw;
   const r = run("INSERT INTO users(email, name, role, lang, password_hash) VALUES (?, ?, 'superadmin', ?, ?)",
     email, process.env.SUPERADMIN_NAME || 'مدير منصة مسار', ['ar', 'fr', 'en'].includes(process.env.SUPERADMIN_LANG) ? process.env.SUPERADMIN_LANG : 'ar', pw ? A.hashPassword(pw) : null);
   if (pw) {

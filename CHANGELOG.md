@@ -34,6 +34,8 @@ Requirements and work rounds: [`PLAN.md`](PLAN.md).
 - README rewritten with screenshots; this changelog added.
 
 ### Fixed
+- Changing `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` (e.g. in Render → Environment) now updates the platform
+  admin's login on the next start; before, they were only read when the account was first created.
 - Visual review (AR/FR/EN, light/dark): page buttons on one line, aligned form fields, file codes and badges
   never split, consistent filter heights, sidebar badge, header width in French, placeholders with ellipsis,
   dark-mode icon rings.
