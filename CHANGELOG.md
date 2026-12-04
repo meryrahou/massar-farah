@@ -3,6 +3,22 @@
 All notable changes to MASSAR, newest first. Live: https://massar-f94f.onrender.com ·
 Requirements and work rounds: [`PLAN.md`](PLAN.md).
 
+## 2026-12-04 — Platform admin pages, contact, password visibility
+
+### Added
+- Platform admin sidebar: **Kiosk & offers** is its own page (no longer a console tab), and the navbar Kiosk button
+  opens it; new **Settings** page (name, title, language, theme, password, public contact).
+- **Point of contact** (email + phone), editable in Settings, shown in the home page footer, the password help, every
+  institution's Kiosk, the Practical Guide, the email footers and (phone) the proforma invoice. Default
+  `massarrr2026@gmail.com`.
+- Show / hide button on every password field.
+
+### Changed
+- `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` apply when they change on Render; a password changed in Settings is kept
+  across restarts.
+- The private `PLATFORM_ADMIN_EMAIL` is never shown on the site (password help and the payment-proof fallback now use
+  the public contact).
+
 ## 2026-12-04 — Editable Kiosk offers
 
 ### Added

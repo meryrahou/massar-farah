@@ -25,25 +25,33 @@ function bootstrap() {
 }
 
 /**
- * The platform admin's login comes from SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD. They are applied on every start,
- * so changing them (e.g. Render → Environment, which restarts the service) updates the existing account.
+ * The platform admin's login comes from SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD. A value is applied when it CHANGES
+ * (e.g. edited in Render → Environment, which restarts the service): a fingerprint of the last applied value is kept,
+ * so a plain restart never overwrites an email or password the admin changed in Settings.
  */
+const fingerprint = v => require('node:crypto').createHash('sha256').update(String(v)).digest('hex');
 function syncSuperadmin(u, email, pw) {
   let changed = false;
-  if (email && email !== u.email) {
-    if (get('SELECT id FROM users WHERE email = ? AND id <> ?', email, u.id)) {
-      console.warn(`[seed] SUPERADMIN_EMAIL ${email} is already used by another account — platform admin kept as ${u.email}`);
-    } else {
-      run('UPDATE users SET email = ? WHERE id = ?', email, u.id);
-      console.log(`[seed] platform admin email changed: ${u.email} → ${email}`);
+  if (email && fingerprint(email) !== getSetting('superadmin_env_email')) {
+    if (email !== u.email) {
+      if (get('SELECT id FROM users WHERE email = ? AND id <> ?', email, u.id)) {
+        console.warn(`[seed] SUPERADMIN_EMAIL ${email} is already used by another account — platform admin kept as ${u.email}`);
+      } else {
+        run('UPDATE users SET email = ? WHERE id = ?', email, u.id);
+        console.log(`[seed] platform admin email changed: ${u.email} → ${email}`);
+        changed = true;
+        setSetting('superadmin_env_email', fingerprint(email));
+      }
+    } else setSetting('superadmin_env_email', fingerprint(email));
+  }
+  if (pw && fingerprint(pw) !== getSetting('superadmin_env_password')) {
+    if (!A.verifyPassword(pw, u.password_hash)) {
+      run('UPDATE users SET password_hash = ? WHERE id = ?', A.hashPassword(pw), u.id);
+      console.log('[seed] platform admin password updated from SUPERADMIN_PASSWORD');
+      if (!A.validatePassword(pw)) console.warn('[seed] SUPERADMIN_PASSWORD is weak: use at least 10 characters with letters and digits');
       changed = true;
     }
-  }
-  if (pw && !A.verifyPassword(pw, u.password_hash)) {
-    run('UPDATE users SET password_hash = ? WHERE id = ?', A.hashPassword(pw), u.id);
-    console.log('[seed] platform admin password updated from SUPERADMIN_PASSWORD');
-    if (!A.validatePassword(pw)) console.warn('[seed] SUPERADMIN_PASSWORD is weak: use at least 10 characters with letters and digits');
-    changed = true;
+    setSetting('superadmin_env_password', fingerprint(pw));
   }
   if (!u.active) { run('UPDATE users SET active = 1 WHERE id = ?', u.id); changed = true; }
   if (changed) run('DELETE FROM sessions WHERE user_id = ?', u.id);    // old sessions end with the old login
@@ -57,6 +65,8 @@ function ensureSuperadmin() {
   if (existing) { syncSuperadmin(existing, envEmail, envPw); return; }
   const email = envEmail || 'admin@massar.dz';
   const pw = envPw;
+  if (envEmail) setSetting('superadmin_env_email', fingerprint(envEmail));
+  if (pw) setSetting('superadmin_env_password', fingerprint(pw));
   const r = run("INSERT INTO users(email, name, role, lang, password_hash) VALUES (?, ?, 'superadmin', ?, ?)",
     email, process.env.SUPERADMIN_NAME || 'مدير منصة مسار', ['ar', 'fr', 'en'].includes(process.env.SUPERADMIN_LANG) ? process.env.SUPERADMIN_LANG : 'ar', pw ? A.hashPassword(pw) : null);
   if (pw) {

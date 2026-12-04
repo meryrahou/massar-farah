@@ -116,6 +116,11 @@ Le Kiosque, activated after payment (CCP / cheque / bank transfer).
     quoted terms; removed offers are retired (history) or deleted when never requested
 61. [x] Payment details editable in the console (CCP, cheque, proof email, bank transfer, note)
 62. [x] Migration of older databases (plan constraint removed, snapshots filled in); tests: API 24, browser 10
+63. [x] Platform admin: Kiosk & offers page in the sidebar (navbar Kiosk button opens it), Settings page (profile,
+    language, theme, password); Render login values apply only when they change
+64. [x] Public point of contact (email + phone) editable in Settings and shown on the site, emails and invoice; the
+    private notification address is never displayed
+65. [x] Show / hide password on every password field; tests: API 26, browser 11
 
 ## Still open
 - Owner to send: ISO 15489 / ISO 30300 definition texts (#39)

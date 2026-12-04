@@ -43,6 +43,11 @@ function renderLandingDynamic() {
     });
   }
   fillPlanSelect();
+  const contact = document.getElementById('landingContact');
+  if (contact) {
+    contact.innerHTML = contactHtml();
+    document.getElementById('landingContactWrap').classList.toggle('hidden', !contact.innerHTML.trim());
+  }
   const step3 = document.getElementById('payStep3');
   if (step3) step3.innerHTML = t('payStep3', { email: esc(S.config?.payment?.confirmEmail || '') });
   document.getElementById('heroPrimaryLbl').textContent = t(S.config?.demo ? 'demoCta' : 'requestCta');
@@ -141,7 +146,7 @@ function openForgotModal() {
   if (S.config && !S.config.emailEnabled) {
     openModal(`${modalHeader(esc(t('forgotTitle')))}
       <p class="text-sm text-slate-700 leading-relaxed">${esc(t('forgotNoMail'))}</p>
-      ${S.config.adminContact ? `<p class="mt-3 text-sm font-bold text-massar-navy font-latin" dir="ltr">${esc(S.config.adminContact)}</p>` : ''}
+      <div class="mt-4">${contactHtml()}</div>
       <div class="flex justify-end pt-4"><button onclick="closeModal()" class="px-5 py-2 rounded-xl bg-massar-navy text-white text-xs font-bold">${esc(t('close'))}</button></div>`);
     return;
   }
@@ -202,7 +207,7 @@ async function showSetPassword(token) {
 }
 
 function openKiosqueView() {
-  if (S.me) { navigateTo(isSuper() ? 'admin' : 'kiosque'); return; }
+  if (S.me) { navigateTo(isSuper() ? 'offers' : 'kiosque'); return; }
   enterLanding();
   document.getElementById('kiosqueSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }

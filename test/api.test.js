@@ -189,6 +189,55 @@ describe('platform admin login follows SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD', 
   });
 });
 
+describe('platform admin settings', () => {
+  test('profile and password can be changed; a changed password survives restarts until Render changes it', async () => {
+    let srv = await startServer();
+    try {
+      const me = client(srv.url);
+      assert.equal((await me.login(ADMIN.email, ADMIN.password)).status, 200);
+      assert.equal((await me.put('/api/admin/me', { name: 'Owner Name', title: 'CEO', lang: 'en' })).status, 200);
+      const who = (await me.get('/api/auth/me')).body.user;
+      assert.deepEqual([who.name, who.title, who.lang], ['Owner Name', 'CEO', 'en']);
+      assert.equal((await me.post('/api/admin/me/password', { current: 'wrong-one-1', password: 'Another2026pass' })).status, 400);
+      assert.equal((await me.post('/api/admin/me/password', { current: ADMIN.password, password: 'short' })).status, 400);
+      assert.equal((await me.post('/api/admin/me/password', { current: ADMIN.password, password: 'Another2026pass' })).status, 200);
+      assert.equal((await me.get('/api/admin/overview')).status, 200, 'still signed in on this device');
+      const inst = client(srv.url); await inst.demo();
+      assert.equal((await inst.put('/api/admin/me', { name: 'x' })).status, 403, 'institution users cannot use it');
+    } finally { await srv.stop(); }
+
+    // restart with the same Render settings: the password changed in Settings is kept
+    srv = await startServer({ dir: srv.dir });
+    try {
+      assert.equal((await client(srv.url).login(ADMIN.email, 'Another2026pass')).status, 200);
+      assert.equal((await client(srv.url).login(ADMIN.email, ADMIN.password)).status, 401);
+    } finally { await srv.stop(); }
+
+    // the Render value changes: it applies (once)
+    srv = await startServer({ dir: srv.dir, env: { SUPERADMIN_PASSWORD: 'FromRender2026pass' } });
+    try { assert.equal((await client(srv.url).login(ADMIN.email, 'FromRender2026pass')).status, 200); } finally { await srv.stop(); }
+  });
+});
+
+describe('platform contact', () => {
+  test('defaults to the platform address, is edited by the platform admin only, and is published', async () => {
+    const srv = await startServer({ env: { PLATFORM_ADMIN_EMAIL: 'private.owner@example.dz' } });
+    try {
+      const cfg = (await client(srv.url).get('/api/config')).body;
+      assert.equal(cfg.contact.email, 'massarrr2026@gmail.com');
+      assert.equal(cfg.adminContact, 'massarrr2026@gmail.com', 'the private notification address is never shown');
+      assert.ok(!JSON.stringify(cfg).includes('private.owner@example.dz'));
+      const owner = client(srv.url); await owner.login(ADMIN.email, ADMIN.password);
+      assert.equal((await owner.put('/api/admin/contact', { email: 'not-an-email', phone: '' })).status, 400);
+      assert.equal((await owner.put('/api/admin/contact', { email: 'hello@massar.dz', phone: 'abc' })).status, 400);
+      assert.equal((await owner.put('/api/admin/contact', { email: 'hello@massar.dz', phone: '+213 550 12 34 56' })).status, 200);
+      assert.deepEqual((await client(srv.url).get('/api/config')).body.contact, { email: 'hello@massar.dz', phone: '+213 550 12 34 56' });
+      const inst = client(srv.url); await inst.demo();
+      assert.equal((await inst.put('/api/admin/contact', { email: 'x@y.dz' })).status, 403);
+    } finally { await srv.stop(); }
+  });
+});
+
 describe('hosted demo reloads itself when its content changes', () => {
   test('an older demo version is replaced on start; other data is kept', async () => {
     let srv = await startServer();

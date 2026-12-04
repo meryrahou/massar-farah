@@ -336,4 +336,30 @@ router.post('/offers/:id/restore', wrap((req, res) => {
 
 router.put('/payment', wrap((req, res) => res.json({ ok: true, payment: offers.savePaymentDetails(req.body) })));
 
+// Public point of contact (platform admin → Settings)
+router.get('/contact', (_req, res) => res.json({ contact: offers.contactDetails() }));
+router.put('/contact', wrap((req, res) => res.json({ ok: true, contact: offers.saveContactDetails(req.body) })));
+
+// =========================================================================
+// PLATFORM ADMIN — own profile and password (Settings page)
+// =========================================================================
+router.put('/me', wrap((req, res) => {
+  const b = req.body || {};
+  run('UPDATE users SET name = ?, title = ?, lang = ? WHERE id = ?',
+    str(b.name ?? req.user.name, { max: 120, required: true, field: 'name' }),
+    str(b.title ?? req.user.title, { max: 120, field: 'title' }),
+    lang(b.lang ?? req.user.lang), req.user.id);
+  res.json({ ok: true });
+}));
+
+/** A password changed here is kept across restarts; SUPERADMIN_PASSWORD only applies again when it is changed on Render. */
+router.post('/me/password', wrap((req, res) => {
+  const row = get('SELECT password_hash FROM users WHERE id = ?', req.user.id);
+  if (!A.verifyPassword(String(req.body?.current || ''), row.password_hash)) throw bad('invalid_credentials');
+  if (!A.validatePassword(req.body?.password)) throw bad('weak_password');
+  run('UPDATE users SET password_hash = ? WHERE id = ?', A.hashPassword(req.body.password), req.user.id);
+  run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', req.user.id, A.sha256(req.cookies?.massar_sid || ''));
+  res.json({ ok: true });
+}));
+
 module.exports = { router };

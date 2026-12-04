@@ -181,7 +181,7 @@ test('getting-started checklist guides a brand-new institution', async ({ page, 
 
 test('platform admin manages the Kiosk offers; visitors and institutions see them', async ({ page, browser }) => {
   await signIn(page, { email: ADMIN.email, lang: 'en' });
-  await page.evaluate(() => { adminTab = 'offers'; return renderCurrentModule(); });
+  await page.click('#sidebarNavList button[data-nav="offers"]');
   await expect(page.locator('[data-offer]')).toHaveCount(2);
 
   // add an offer — the preview follows the form
@@ -243,4 +243,53 @@ test('platform admin manages the Kiosk offers; visitors and institutions see the
   await expect(inst.locator('button[onclick^="requestRenewal"]')).toHaveCount(2);
   noErrors(page); noErrors(inst);
   await inst.close();
+});
+
+test('platform admin: Kiosk and Settings in the sidebar, navbar Kiosk button, password eye', async ({ page }) => {
+  // the eye on the login form
+  await page.addInitScript(() => localStorage.setItem('massar_lang', 'en'));
+  await page.goto('/');
+  const pw = page.locator('#loginPassword');
+  await pw.fill('Secret2026pass');
+  await expect(pw).toHaveAttribute('type', 'password');
+  const eye = page.locator('#loginPassword + button.pw-toggle');
+  await eye.click();
+  await expect(pw).toHaveAttribute('type', 'text');
+  await expect(eye).toHaveAttribute('aria-pressed', 'true');
+  await eye.click();
+  await expect(pw).toHaveAttribute('type', 'password');
+
+  await signIn(page, { email: ADMIN.email, lang: 'en' });
+  const nav = await page.$$eval('#sidebarNavList button', b => b.map(x => x.dataset.nav));
+  expect(nav).toEqual(['admin', 'offers', 'references', 'guide', 'settings']);
+  await expect(page.locator('#moduleContainer')).not.toContainText('Kiosk offers', { timeout: 1000 }).catch(() => {});
+  expect(await page.$$eval('#moduleContainer button', b => b.map(x => x.textContent.trim()))).not.toContain('Offers');
+
+  // the navbar Kiosk button opens the offers page
+  await page.click('button[onclick="openKiosqueView()"]');
+  await expect(page.locator('#moduleContainer h1')).toContainText('Kiosk offers');
+  expect(await page.evaluate(() => S.view)).toBe('offers');
+
+  // settings: profile + password (with its own eye)
+  await page.click('#sidebarNavList button[data-nav="settings"]');
+  await page.fill('#profileForm [name=title]', 'Platform owner');
+  await page.click('#profileForm [type=submit]');
+  await expect.poll(() => page.evaluate(async () => (await (await fetch('/api/auth/me')).json()).user.title)).toBe('Platform owner');
+  await expect(page.locator('#pwForm button.pw-toggle')).toHaveCount(2);
+  await page.fill('#pwForm [name=current]', ADMIN.password);
+  await page.fill('#pwForm [name=password]', ADMIN.password);
+  await page.click('#pwForm [type=submit]');
+  await expect(page.locator('#pwForm [name=current]')).toHaveValue('');
+
+  // platform contact: edited in Settings, shown on the home page
+  await page.fill('#contactForm [name=email]', 'contact@massar-test.dz');
+  await page.fill('#contactForm [name=phone]', '+213 550 00 00 00');
+  await page.click('#contactForm [type=submit]');
+  await expect.poll(() => page.evaluate(async () => (await (await fetch('/api/config')).json()).contact.phone)).toBe('+213 550 00 00 00');
+  const visitor = await page.context().browser().newPage();
+  await visitor.goto('/');
+  await expect(visitor.locator('#landingContact')).toContainText('contact@massar-test.dz');
+  await expect(visitor.locator('#landingContact a[href^="tel:"]')).toHaveAttribute('href', 'tel:+213550000000');
+  await visitor.close();
+  noErrors(page);
 });

@@ -105,7 +105,12 @@ on a real Algerian schedule, and 107 record cards in every status.
   names, badge and features in AR/FR/EN, duration in months, price — with a live preview, and edits the payment details.
   **Clients are never affected:** each request and subscription keeps a snapshot of the price, duration and name it was
   made with; a removed offer stays in the history of those who bought it (an offer never requested is simply deleted).
-- Platform console: requests, institutions, subscriptions, offers, users of any institution, sent emails, demo reset.
+- Platform admin sidebar: **Console** (requests, institutions, subscriptions, users of any institution, sent emails, demo
+  reset), **Kiosk & offers** (also opened by the navbar Kiosk button), references, guide, and **Settings** (profile,
+  language, theme, password, public contact email and phone).
+- **Point of contact** (email + phone) shown in the home page footer, the password help, every Kiosk, the guide, emails
+  and the invoice.
+- Every password field has a show / hide button.
 
 ---
 
@@ -115,7 +120,7 @@ on a real Algerian schedule, and 107 record cards in every status.
 |---|---|
 | **Demo institution** | the demo button on the home page, or `demo@massar.dz` / `DEMO_PASSWORD` |
 | **Demo team** (same `DEMO_PASSWORD`) | `archiviste@` (archivist) · `dg@` (first responsible) · `rh@` (HR, sees only series 4) · `finances@` (series 2) · `courrier@` (mail service 1.2) · `consultation@` (read-only, series 5) — all `@massar.dz` |
-| **Platform admin** (owner) | `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` — on Render: *massar → Environment* |
+| **Platform admin** (owner) | `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` — on Render: *massar → Environment*. Applied when they change there; a password changed in **Settings** is kept across restarts |
 | **Institution users** | created by the platform admin (*Console → Institutions → Users*) or by an institution admin (*Settings → Users*), with **Set password** |
 
 Passwords are stored only as scrypt hashes — nobody can read them back; use **Set password** to issue a new one.
@@ -212,8 +217,9 @@ Email wording (AR/FR/EN) is in `server/emails/templates.js`.
 ## Configuration (`.env` locally, Render → Environment when hosted)
 | Setting | Purpose |
 |---|---|
-| `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `SUPERADMIN_LANG` | platform admin login — applied on every start: change them in Render → Environment (the service restarts) and the new email / password work right away |
-| `PLATFORM_ADMIN_EMAIL` | receives “new request” notices; shown as the contact for password help |
+| `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `SUPERADMIN_LANG` | platform admin login — applied when changed in Render → Environment (the service restarts); a password changed in the platform admin's Settings is kept until the Render value changes again |
+| `PLATFORM_ADMIN_EMAIL` | private address that receives “new request” notices — never shown on the site |
+| `PLATFORM_CONTACT_EMAIL`, `PLATFORM_CONTACT_PHONE` | default public contact (default `massarrr2026@gmail.com`); once saved in the platform admin's **Settings → Platform contact**, those values are used |
 | `PAYMENT_CCP_ACCOUNT`, `PAYMENT_CCP_HOLDER`, `PAYMENT_CHEQUE_PAYEE`, `PAYMENT_CONFIRM_EMAIL` | default payment instructions — once saved in **Console → Offers → Payment details**, those values are used instead |
 | `PRICE_1Y`, `PRICE_2Y` | prices of the two original offers when the database is created (default 180 000 / 320 000); afterwards prices are edited in **Console → Offers** |
 | `INVOICE_ISSUER_*`, `INVOICE_VAT_RATE` | company details and VAT on the proforma invoice (empty lines are left out) |

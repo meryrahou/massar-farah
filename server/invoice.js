@@ -129,7 +129,7 @@ function buildProforma(r) {
     name: process.env.INVOICE_ISSUER_NAME || 'MASSAR',
     lines: [
       process.env.INVOICE_ISSUER_ADDRESS,
-      process.env.INVOICE_ISSUER_PHONE && `Tél : ${process.env.INVOICE_ISSUER_PHONE}`,
+      (process.env.INVOICE_ISSUER_PHONE || require('./offers').contactDetails().phone) && `Tél : ${process.env.INVOICE_ISSUER_PHONE || require('./offers').contactDetails().phone}`,
       p.confirmEmail,
       process.env.INVOICE_ISSUER_RC && `RC : ${process.env.INVOICE_ISSUER_RC}`,
       process.env.INVOICE_ISSUER_NIF && `NIF : ${process.env.INVOICE_ISSUER_NIF}`,

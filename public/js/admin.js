@@ -16,8 +16,8 @@ async function renderAdmin() {
   const tab = (id, label, n) => `<button onclick="adminTab='${id}'; renderCurrentModule()" class="px-4 py-2 rounded-xl text-xs font-bold ${adminTab === id ? 'bg-massar-navy text-white' : 'bg-white border border-slate-200 text-massar-navy hover:border-massar-teal'}">${esc(label)}${n ? ` <span class="ms-1 px-1.5 rounded-full bg-rose-600 text-white text-[10px]">${n}</span>` : ''}</button>`;
   return `<div class="space-y-6">
     ${pageHeader(t('adTitle'), t('adDesc'), `${S.config?.demo ? btn('resetDemo()', 'fa-rotate-left', t('resetDemo'), 'bg-amber-600 hover:bg-amber-700') : ''}${btn('openNewInstitutionModal()', 'fa-plus', t('newInstitution'))}`)}
-    <div class="flex flex-wrap gap-2">${tab('requests', t('tabRequests'), pending)}${tab('institutions', t('tabInstitutions'))}${tab('offers', t('tabOffers'))}${tab('outbox', t('tabOutbox'))}</div>
-    ${adminTab === 'requests' ? adminRequests() : adminTab === 'institutions' ? adminInstitutions() : adminTab === 'offers' ? adminOffers() : adminOutbox()}
+    <div class="flex flex-wrap gap-2">${tab('requests', t('tabRequests'), pending)}${tab('institutions', t('tabInstitutions'))}${tab('outbox', t('tabOutbox'))}</div>
+    ${adminTab === 'requests' ? adminRequests() : adminTab === 'institutions' ? adminInstitutions() : adminOutbox()}
   </div>`;
 }
 
@@ -232,6 +232,16 @@ function offerOptions(selected) {
   return list.map(o => `<option value="${esc(o.code)}" ${o.code === sel ? 'selected' : ''}>${esc(loc(o.names))} — ${esc(fmtMoney(o.price))}${o.visible ? '' : ` (${esc(t('ofHidden'))})`}</option>`).join('');
 }
 
+/** Le Kiosque page (platform admin sidebar): the offers on sale, removed offers, payment details. */
+async function renderOffers() {
+  const kiosk = await api('GET', '/api/admin/offers');
+  adminData = { ...(adminData || {}), offers: kiosk.offers, payment: kiosk.payment };
+  return `<div class="space-y-6">
+    ${pageHeader(t('ofTitle'), t('ofDesc'), btn('openOfferModal()', 'fa-plus', t('ofAdd')))}
+    ${adminOffers()}
+  </div>`;
+}
+
 function adminOffers() {
   const list = adminData.offers.filter(o => !o.retired);
   const retired = adminData.offers.filter(o => o.retired);
@@ -245,11 +255,7 @@ function adminOffers() {
     </div>
 
     <section class="bg-white rounded-2xl border border-massar-border p-5 shadow-xs">
-      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div><h2 class="text-base font-extrabold text-massar-navy flex items-center gap-2"><i class="fa-solid fa-store text-massar-teal"></i>${esc(t('ofTitle'))}</h2>
-          <p class="text-xs text-slate-500 mt-0.5">${esc(t('ofDesc'))}</p></div>
-        ${btn('openOfferModal()', 'fa-plus', t('ofAdd'))}
-      </div>
+      <h2 class="text-base font-extrabold text-massar-navy flex items-center gap-2 mb-4"><i class="fa-solid fa-store text-massar-teal"></i>${esc(t('ofListTitle', { n: list.length }))}</h2>
       <div class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
         ${list.map((o, i) => `<div data-offer="${o.id}" class="rounded-2xl border ${o.visible ? 'border-slate-200' : 'border-dashed border-slate-300 bg-slate-50/60'} p-3 flex flex-col gap-3">
           <div class="flex flex-wrap items-center gap-1.5">
@@ -298,7 +304,7 @@ function adminOffers() {
     </section>
   </div>`;
 }
-afterRender.admin = () => {
+afterRender.offers = () => {
   bindForm('paymentForm', async d => {
     const r = await api('PUT', '/api/admin/payment', d);
     adminData.payment = r.payment;

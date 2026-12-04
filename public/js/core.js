@@ -41,6 +41,16 @@ function planLabel(code, snapshot) {
   if (name) return name;
   return I18N.ar[`plan_${code}`] ? t(`plan_${code}`) : String(code || '');
 }
+/** Platform point of contact (email + phone), edited by the platform admin in Settings. */
+function contactHtml({ compact = false } = {}) {
+  const c = S.config?.contact || {};
+  if (!c.email && !c.phone) return '';
+  const item = (href, icon, text) => `<a href="${href}" dir="ltr" class="inline-flex items-center gap-2 ${compact ? 'text-xs' : 'text-sm'} font-bold text-massar-navy hover:text-massar-teal transition-colors"><span class="w-8 h-8 rounded-xl bg-massar-tealSoft text-massar-teal flex items-center justify-center shrink-0"><i class="fa-solid ${icon} text-xs"></i></span><span class="font-latin">${esc(text)}</span></a>`;
+  return `<div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+    ${c.email ? item(`mailto:${encodeURIComponent(c.email).replace('%40', '@')}`, 'fa-envelope', c.email) : ''}
+    ${c.phone ? item(`tel:${c.phone.replace(/[^\d+]/g, '')}`, 'fa-phone', c.phone) : ''}
+  </div>`;
+}
 /** "/ year", "/ 2 years", "/ 6 months". */
 const perPeriod = months => (months % 12 === 0 ? (months === 12 ? t('perYear') : t('perNYears', { n: months / 12 })) : t('perNMonths', { n: months }));
 function fmtDate(iso, withTime = false) {
@@ -258,7 +268,7 @@ const MENU = [
   { id: 'kiosque', icon: 'fa-store' },
   { id: 'settings', icon: 'fa-sliders' },
 ];
-const ADMIN_MENU = [{ id: 'admin', icon: 'fa-user-shield' }, { id: 'references', icon: 'fa-scale-balanced' }, { id: 'guide', icon: 'fa-book-open-reader' }];
+const ADMIN_MENU = [{ id: 'admin', icon: 'fa-user-shield' }, { id: 'offers', icon: 'fa-store' }, { id: 'references', icon: 'fa-scale-balanced' }, { id: 'guide', icon: 'fa-book-open-reader' }, { id: 'settings', icon: 'fa-sliders' }];
 
 function initials(name) {
   return String(name || '?').replace(/^(د\.|أ\.|Dr\.?|M\.|Mme)\s*/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('.').toUpperCase();
@@ -840,3 +850,41 @@ window.addEventListener('hashchange', () => {
   const view = h.replace(/^#\//, '');
   if (S.me && view && view !== S.view) routeTo(view);
 });
+
+// ---------------------------------------------------------------- show / hide password
+// Every password field gets an eye button (login, set / change password, admin forms), including fields added later.
+function addPasswordToggle(input) {
+  if (input.dataset.pwToggle) return;
+  input.dataset.pwToggle = '1';
+  const wrap = document.createElement('span');
+  wrap.className = 'relative block';
+  input.parentNode.insertBefore(wrap, input);
+  wrap.appendChild(input);
+  input.style.paddingInlineEnd = '2.6rem';
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.tabIndex = 0;
+  b.className = 'pw-toggle absolute top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-massar-teal hover:bg-slate-100 transition-colors';
+  b.style.insetInlineEnd = '0.35rem';
+  const paint = () => {
+    const shown = input.type === 'text';
+    b.innerHTML = `<i class="fa-regular ${shown ? 'fa-eye-slash' : 'fa-eye'} text-sm"></i>`;
+    b.title = t(shown ? 'pwHide' : 'pwShow');
+    b.setAttribute('aria-label', b.title);
+    b.setAttribute('aria-pressed', String(shown));
+  };
+  b.addEventListener('mousedown', e => e.preventDefault());          // keep the cursor in the field
+  b.addEventListener('click', () => { input.type = input.type === 'password' ? 'text' : 'password'; paint(); input.focus(); });
+  // a submitted / re-rendered form goes back to hidden
+  input.form?.addEventListener('submit', () => { input.type = 'password'; paint(); });
+  paint();
+  wrap.appendChild(b);
+}
+function enhancePasswords(root = document) {
+  root.querySelectorAll?.('input[type="password"]').forEach(addPasswordToggle);
+}
+new MutationObserver(list => {
+  for (const m of list) m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.matches?.('input[type="password"]')) addPasswordToggle(n); else enhancePasswords(n); } });
+}).observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener('DOMContentLoaded', () => enhancePasswords());
+enhancePasswords();

@@ -30,6 +30,8 @@ function layout(lang, title, bodyHtml) {
     fr: 'MASSAR — Gouvernance des Tableaux de Gestion des Documents d’Activité. Message automatique, merci de ne pas y répondre directement.',
     en: 'MASSAR — Records retention governance. This is an automated message, please do not reply directly.',
   }[lang];
+  const c = require('../offers').contactDetails();
+  const contactLine = `${{ ar: 'للتواصل', fr: 'Contact', en: 'Contact' }[lang]}: <span dir="ltr">${esc(c.email)}</span>${c.phone ? ` — <span dir="ltr">${esc(c.phone)}</span>` : ''}`;
   return `<!doctype html><html lang="${lang}" dir="${dir}"><head><meta charset="utf-8"><title>${esc(title)}</title></head>
 <body style="margin:0;background:#F4F7F9;font-family:Cairo,Tahoma,Arial,sans-serif;color:#1E293B;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F7F9;padding:24px 12px;">
@@ -42,7 +44,7 @@ function layout(lang, title, bodyHtml) {
 <h2 style="margin:0 0 12px;color:#0D3559;font-size:19px;">${esc(title)}</h2>
 ${bodyHtml}
 </td></tr>
-<tr><td dir="${dir}" style="padding:14px 24px;background:#0D3559;color:#cbd5e1;font-size:11px;text-align:${align};">${footer}</td></tr>
+<tr><td dir="${dir}" style="padding:14px 24px;background:#0D3559;color:#cbd5e1;font-size:11px;text-align:${align};">${footer}<br>${contactLine}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 

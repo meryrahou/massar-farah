@@ -27,7 +27,7 @@ async function sendProforma(res, r) {
   res.send(pdf);
 }
 
-const { listOffers, planNames, requireOffer, termsOf } = require('../offers');
+const { listOffers, planNames, requireOffer, termsOf, contactDetails } = require('../offers');
 
 const router = express.Router();
 
@@ -50,7 +50,8 @@ router.get('/config', (_req, res) => {
     payment: { ccpAccount: p.ccpAccount, ccpHolder: p.ccpHolder, chequePayee: p.chequePayee, confirmEmail: p.confirmEmail, bankDetails: p.bankDetails, note: p.note },
     demo: process.env.DEMO_ENABLED === 'true',
     emailEnabled: require('../mailer').getMode() !== 'log',
-    adminContact: process.env.PLATFORM_ADMIN_EMAIL || p.confirmEmail,
+    contact: contactDetails(),                     // public point of contact (platform admin → Settings)
+    adminContact: contactDetails().email,
     vapidPublicKey: push.publicKey(),
   });
 });

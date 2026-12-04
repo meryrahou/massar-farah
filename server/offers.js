@@ -140,7 +140,7 @@ function paymentDetails() {
     ccpAccount: process.env.PAYMENT_CCP_ACCOUNT || '0000000000 clé 00',
     ccpHolder: process.env.PAYMENT_CCP_HOLDER || 'MASSAR',
     chequePayee: process.env.PAYMENT_CHEQUE_PAYEE || 'MASSAR',
-    confirmEmail: process.env.PAYMENT_CONFIRM_EMAIL || process.env.PLATFORM_ADMIN_EMAIL || 'contact@massar.dz',
+    confirmEmail: process.env.PAYMENT_CONFIRM_EMAIL || contactDetails().email,   // never the private PLATFORM_ADMIN_EMAIL
     bankDetails: '',
     note: '',
   };
@@ -154,7 +154,28 @@ function savePaymentDetails(b = {}) {
   return paymentDetails();
 }
 
+// ---------------------------------------------------------------- platform contact (shown publicly)
+// The public point of contact (site footer, password help, Kiosk, guide, emails, invoice), edited in the platform
+// admin's Settings. It is separate from PLATFORM_ADMIN_EMAIL, the private address that receives new-request notices.
+const DEFAULT_CONTACT_EMAIL = 'massarrr2026@gmail.com';
+function contactDetails() {
+  const saved = parse(getSetting('platform_contact'), {});
+  return {
+    email: saved.email || process.env.PLATFORM_CONTACT_EMAIL || DEFAULT_CONTACT_EMAIL,
+    phone: saved.phone !== undefined ? saved.phone : (process.env.PLATFORM_CONTACT_PHONE || ''),
+  };
+}
+function saveContactDetails(b = {}) {
+  const email = String(b.email ?? '').trim().slice(0, 120);
+  const phone = String(b.phone ?? '').trim().slice(0, 40);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw bad('invalid_email', { field: 'email' });
+  if (phone && !/^[+\d][\d\s().-]{5,}$/.test(phone)) throw bad('invalid_phone', { field: 'phone' });
+  setSetting('platform_contact', JSON.stringify({ email, phone }));
+  return contactDetails();
+}
+
 module.exports = {
+  contactDetails, saveContactDetails,
   LANGS, defaultOffers, ensureOffers, listOffers, offerByCode, offerById, requireOffer, termsOf, planName, planNames,
   offerInput, assertOneVisibleLeft, paymentDetails, savePaymentDetails, shape,
 };

@@ -15,7 +15,7 @@ async function renderCurrentModule() {
   const seq = ++renderSeq;
   const pages = {
     dashboard: renderDashboard, structure: renderStructure, tgda: renderTgda, lifecycle: renderLifecycle, workflow: renderWorkflow,
-    reports: renderReports, references: renderReferences, guide: renderGuide, kiosque: renderKiosque, settings: renderSettings, admin: renderAdmin,
+    reports: renderReports, references: renderReferences, guide: renderGuide, kiosque: renderKiosque, settings: renderSettings, admin: renderAdmin, offers: renderOffers,
   };
   const fn = pages[S.view] || renderDashboard;
   if (!C().innerHTML.trim()) C().innerHTML = `<div class="p-10 text-center text-sm text-slate-400"><i class="fa-solid fa-circle-notch fa-spin"></i> ${esc(t('loading'))}</div>`;
@@ -1337,6 +1337,11 @@ async function renderGuide() {
         ${t('faq').map(f => `<details class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 group"><summary class="text-sm font-extrabold text-massar-navy cursor-pointer">${esc(f.q)}</summary><p class="text-xs text-slate-600 mt-2 leading-relaxed">${esc(f.a)}</p></details>`).join('')}
       </div>
     </div>
+    ${contactHtml() ? `<div class="bg-white rounded-2xl border border-massar-border p-5 sm:p-6 shadow-xs">
+      <h2 class="text-base font-extrabold text-massar-navy flex items-center gap-2"><i class="fa-solid fa-headset text-massar-teal"></i><span>${esc(t('contactTitle'))}</span></h2>
+      <p class="text-xs text-slate-500 mt-1 mb-4">${esc(t('contactDesc'))}</p>
+      ${contactHtml()}
+    </div>` : ''}
   </div>`;
 }
 
@@ -1381,6 +1386,7 @@ async function renderKiosque() {
             : '' })}
         </div>
         ${admin ? '' : `<p class="text-[11px] text-slate-500"><i class="fa-solid fa-circle-info"></i> ${esc(t('kqOnlyAdmin'))}</p>`}
+        ${contactHtml() ? `<div class="pt-3 border-t border-slate-100"><div class="text-[11px] font-bold text-slate-500 mb-2">${esc(t('kqHelp'))}</div>${contactHtml({ compact: true })}</div>` : ''}
         <p class="text-[11px] text-slate-500">${esc(t('payExpiry'))}</p>
       </div>
     </div>
@@ -1411,6 +1417,7 @@ async function requestRenewal(plan) {
 // =========================================================================
 let usersCache = [];
 async function renderSettings() {
+  if (isSuper()) return renderPlatformSettings();
   await refreshMe();
   const u = S.me.user;
   const admin = can('users.manage');
@@ -1500,16 +1507,61 @@ async function renderSettings() {
   </div>`;
 }
 afterRender.settings = () => {
+  const base = isSuper() ? '/api/admin/me' : '/api/app/me';
   bindForm('profileForm', async d => {
-    await api('PUT', '/api/app/me', d);
+    await api('PUT', base, d);
     showToast(t('saved'));
     try { sessionStorage.setItem('massar_lang_chosen', '1'); } catch (_) { /* ignore */ }
     await refreshMe();
     if (d.lang !== S.lang) changeLanguage(d.lang); else renderShell();
   });
-  bindForm('pwForm', async (d, form) => { await api('POST', '/api/app/me/password', d); form.reset(); showToast(t('pwChanged')); });
+  bindForm('pwForm', async (d, form) => { await api('POST', `${base}/password`, d); form.reset(); showToast(t('pwChanged')); });
+  bindForm('contactForm', async d => {
+    await api('PUT', '/api/admin/contact', d);
+    S.config = await api('GET', '/api/config');
+    showToast(t('contactSaved'));
+  });
   bindForm('instForm', async d => { await api('PUT', '/api/app/institution', d); await refreshMe(); renderShell(); showToast(t('saved')); });
 };
+
+/** Settings of the platform admin: profile, language, theme, password (no institution, no digest). */
+async function renderPlatformSettings() {
+  await refreshMe();
+  const u = S.me.user;
+  const card = (icon, title, inner) => `<div class="bg-white rounded-2xl border border-massar-border p-5 sm:p-6 shadow-xs space-y-4"><h2 class="text-base font-extrabold text-massar-navy flex items-center gap-2"><i class="fa-solid ${icon} text-massar-teal"></i><span>${esc(title)}</span></h2>${inner}</div>`;
+  return `<div class="space-y-6">
+    ${pageHeader(t('setTitle'), t('setDescPlatform'))}
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      ${card('fa-id-badge', t('profileTitle'), `<form id="profileForm" class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+          <div><label class="${LBL}">${esc(t('lblName'))}</label><input name="name" required maxlength="120" value="${esc(u.name)}" class="${INPUT}" /></div>
+          <div><label class="${LBL}">${esc(t('lblTitle'))}</label><input name="title" maxlength="120" value="${esc(u.title || '')}" class="${INPUT}" /></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+          <div><label class="${LBL}">${esc(t('lblLang'))}</label><select name="lang" class="${INPUT}">${options(['ar', 'fr', 'en'], S.lang, v => ({ ar: 'العربية', fr: 'Français', en: 'English' }[v]))}</select></div>
+          <div><label class="${LBL}">${esc(t('lblTheme'))}</label><select onchange="setTheme(this.value)" class="${INPUT}">${options(['system', 'light', 'dark'], themePref(), v => t('theme_' + v))}</select></div>
+        </div>
+        <div class="text-xs text-slate-500"><span class="font-bold text-massar-navy">${esc(t('lblEmail'))}:</span> <span class="font-latin">${esc(u.email)}</span> • ${esc(t('role_superadmin'))}</div>
+        <p class="text-[11px] text-slate-500"><i class="fa-solid fa-circle-info"></i> ${esc(t('setEmailEnvNote'))}</p>
+        <div class="flex justify-end"><button type="submit" class="px-5 py-2 rounded-xl bg-massar-navy text-white text-xs font-bold">${esc(t('save'))}</button></div>
+      </form>`)}
+      ${card('fa-key', t('pwTitle'), `<form id="pwForm" class="space-y-3">
+        <div><label class="${LBL}">${esc(t('lblCurrentPw'))}</label><input name="current" type="password" required autocomplete="current-password" class="${INPUT}" /></div>
+        <div><label class="${LBL}">${esc(t('lblNewPw'))}</label><input name="password" type="password" required minlength="10" autocomplete="new-password" class="${INPUT}" /><p class="text-[11px] text-slate-500 mt-1">${esc(t('spRule'))}</p></div>
+        <p class="text-[11px] text-slate-500"><i class="fa-solid fa-circle-info"></i> ${esc(t('setPwEnvNote'))}</p>
+        <div class="flex justify-end"><button type="submit" class="px-5 py-2 rounded-xl bg-massar-navy text-white text-xs font-bold">${esc(t('changePw'))}</button></div>
+      </form>`)}
+      ${card('fa-headset', t('setContactTitle'), `<form id="contactForm" class="space-y-3">
+        <p class="text-xs text-slate-500">${esc(t('setContactDesc'))}</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+          <div><label class="${LBL}">${esc(t('contactEmail'))}</label><input name="email" type="email" required maxlength="120" dir="ltr" value="${esc(S.config?.contact?.email || '')}" class="${INPUT} font-latin" /></div>
+          <div><label class="${LBL}">${esc(t('contactPhone'))}</label><input name="phone" type="tel" maxlength="40" dir="ltr" value="${esc(S.config?.contact?.phone || '')}" placeholder="+213 …" class="${INPUT} font-latin" /></div>
+        </div>
+        <div class="flex justify-end"><button type="submit" class="px-5 py-2 rounded-xl bg-massar-navy text-white text-xs font-bold">${esc(t('save'))}</button></div>
+      </form>`)}
+    </div>
+  </div>`;
+}
 
 async function savePref(key, value) {
   try { await api('PUT', '/api/app/me', { [key]: value }); S.me.user[key] = value ? 1 : 0; showToast(t('saved')); } catch (e) { toastErr(e); }
