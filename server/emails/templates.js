@@ -4,8 +4,8 @@
  *  MASSAR — EMAIL TEMPLATES (editable)
  * ============================================================================
  *  Every email the platform sends is defined here, in AR / FR / EN.
- *  Payment details (CCP account, cheque payee, confirmation address, prices)
- *  come from .env so they can change without touching code.
+ *  Payment details (CCP account, cheque payee, confirmation address) and the
+ *  offers (names, prices) are edited in Console → Offers; nothing here to change.
  *
  *  To change the wording, edit the strings below and restart the server.
  *  Placeholders are plain JS template values — keep the ${...} parts.
@@ -14,14 +14,10 @@
 
 const APP_URL = () => (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
 
-const PAY = () => ({
-  ccpAccount: process.env.PAYMENT_CCP_ACCOUNT || '0000000000 clé 00',
-  ccpHolder: process.env.PAYMENT_CCP_HOLDER || 'MASSAR',
-  chequePayee: process.env.PAYMENT_CHEQUE_PAYEE || 'MASSAR',
-  confirmEmail: process.env.PAYMENT_CONFIRM_EMAIL || process.env.PLATFORM_ADMIN_EMAIL || 'contact@massar.dz',
-  price1y: Number(process.env.PRICE_1Y || 180000),
-  price2y: Number(process.env.PRICE_2Y || 320000),
-});
+// Payment details: edited in Console → Offers (fall back to .env). Offer names and prices come from the
+// request's own snapshot (see server/offers.js), so an email always matches what the client was quoted.
+const PAY = () => require('../offers').paymentDetails();
+const planLabel_ = (lang, plan, snapshot) => require('../offers').planName(plan, lang, snapshot);
 
 const fmtDzd = n => `${Number(n).toLocaleString('fr-FR')} DZD`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -53,21 +49,16 @@ ${bodyHtml}
 const box = inner => `<div style="background:#E6F4F4;border:1px solid #9fd3d4;border-radius:12px;padding:14px 16px;margin:14px 0;">${inner}</div>`;
 const btn = (href, label) => `<p style="margin:20px 0;"><a href="${href}" style="background:#0D3559;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold;display:inline-block;">${esc(label)}</a></p>`;
 
-const PLAN_LABEL = {
-  ar: { '1y': 'باقة سنة كاملة (12 شهراً)', '2y': 'باقة سنتين (24 شهراً)' },
-  fr: { '1y': 'Formule 1 an (12 mois)', '2y': 'Formule 2 ans (24 mois)' },
-  en: { '1y': '1-year plan (12 months)', '2y': '2-year plan (24 months)' },
-};
 
 // ---------------------------------------------------------------------------
 // 1) Sent to the requester right after they submit "طلب تفعيل مؤسسة"
 //    → confirms the request and explains how to pay (CCP / cheque) and
 //      to send the payment proof by email so the admin can create the account.
 // ---------------------------------------------------------------------------
-function activationRequestReceived({ lang = 'ar', ref, orgName, plan, contactName }) {
+function activationRequestReceived({ lang = 'ar', ref, orgName, plan, planName, amount: price, contactName }) {
   const p = PAY();
-  const amount = fmtDzd(plan === '2y' ? p.price2y : p.price1y);
-  const planLabel = PLAN_LABEL[lang][plan];
+  const amount = fmtDzd(price ?? require('../offers').offerByCode(plan)?.price ?? 0);
+  const planLabel = esc(planLabel_(lang, plan, planName));
   const T = {
     ar: {
       subject: `مسار — تأكيد استلام طلب تفعيل المؤسسة (${ref})`,
@@ -80,7 +71,9 @@ ${box(`<strong>الباقة المطلوبة:</strong> ${planLabel}<br><strong>�
 <ol>
 <li><strong>تحويل إلى الحساب البريدي الجاري (CCP):</strong> رقم الحساب <strong dir="ltr">${esc(p.ccpAccount)}</strong> — باسم <strong>${esc(p.ccpHolder)}</strong>.</li>
 <li><strong>صك (Chèque)</strong> باسم <strong>${esc(p.chequePayee)}</strong>.</li>
+${p.bankDetails ? `<li><strong>تحويل بنكي:</strong> ${esc(p.bankDetails)}</li>` : ''}
 </ol>
+${p.note ? `<p>${esc(p.note)}</p>` : ''}
 <p>يرجى ذكر المرجع <strong>${ref}</strong> في وصل الدفع. تجدون <strong>الفاتورة الشكلية</strong> مرفقة بهذه الرسالة (PDF).</p>
 ${box(`بعد التسديد، أرسلوا <strong>نسخة من وصل الدفع / الصك</strong> عبر البريد الإلكتروني إلى: <strong dir="ltr">${esc(p.confirmEmail)}</strong> مع ذكر المرجع <strong>${ref}</strong>. سيقوم المشرف بإنشاء حساب المؤسسة وستصلكم رسالة لتعيين كلمة المرور.`)}
 <p>مع خالص التحيات،<br>فريق منصة مسار</p>`,
@@ -96,7 +89,9 @@ ${box(`<strong>Formule :</strong> ${planLabel}<br><strong>Montant dû :</strong>
 <ol>
 <li><strong>Virement CCP :</strong> compte <strong>${esc(p.ccpAccount)}</strong> — titulaire <strong>${esc(p.ccpHolder)}</strong>.</li>
 <li><strong>Chèque</strong> à l’ordre de <strong>${esc(p.chequePayee)}</strong>.</li>
+${p.bankDetails ? `<li><strong>Virement bancaire :</strong> ${esc(p.bankDetails)}</li>` : ''}
 </ol>
+${p.note ? `<p>${esc(p.note)}</p>` : ''}
 <p>Merci d’indiquer la référence <strong>${ref}</strong> sur le justificatif. Vous trouverez la <strong>facture proforma</strong> en pièce jointe (PDF).</p>
 ${box(`Après paiement, envoyez <strong>une copie du reçu / chèque</strong> par e-mail à <strong>${esc(p.confirmEmail)}</strong> en rappelant la référence <strong>${ref}</strong>. L’administrateur créera alors le compte de votre institution et vous recevrez un lien pour définir votre mot de passe.`)}
 <p>Cordialement,<br>L’équipe MASSAR</p>`,
@@ -112,7 +107,9 @@ ${box(`<strong>Plan:</strong> ${planLabel}<br><strong>Amount due:</strong> ${amo
 <ol>
 <li><strong>CCP transfer:</strong> account <strong>${esc(p.ccpAccount)}</strong> — holder <strong>${esc(p.ccpHolder)}</strong>.</li>
 <li><strong>Cheque</strong> payable to <strong>${esc(p.chequePayee)}</strong>.</li>
+${p.bankDetails ? `<li><strong>Bank transfer:</strong> ${esc(p.bankDetails)}</li>` : ''}
 </ol>
+${p.note ? `<p>${esc(p.note)}</p>` : ''}
 <p>Please quote reference <strong>${ref}</strong> on the payment. The <strong>proforma invoice</strong> is attached (PDF).</p>
 ${box(`After paying, email <strong>a copy of the receipt / cheque</strong> to <strong>${esc(p.confirmEmail)}</strong> quoting <strong>${ref}</strong>. The administrator will then create your institution’s account and you will receive a link to set your password.`)}
 <p>Kind regards,<br>The MASSAR team</p>`,
@@ -127,7 +124,7 @@ const ORG_LABEL = {
   fr: { central_admin: 'Administration centrale', local_authority: 'Collectivité locale', public_institution: 'Établissement public', private_company: 'Entreprise privée', multinational: 'Multinationale' },
   en: { central_admin: 'Central administration', local_authority: 'Local authority', public_institution: 'Public institution', private_company: 'Private company', multinational: 'Multinational' },
 };
-function adminNewRequest({ lang = 'fr', ref, kind, orgName, orgType, plan, email, phone, contactName, message }) {
+function adminNewRequest({ lang = 'fr', ref, kind, orgName, orgType, plan, planName, amount, email, phone, contactName, message }) {
   const L = {
     ar: { renewal: 'طلب <strong>تجديد</strong> اشتراك', fresh: 'طلب <strong>تفعيل</strong> جديد', org: 'المؤسسة', plan: 'الباقة', contact: 'جهة الاتصال', msg: 'الرسالة', open: 'فتح وحدة تحكم مسار', title: 'وحدة تحكم المنصة', subj: kind === 'renewal' ? 'تجديد' : 'تفعيل' },
     fr: { renewal: 'Demande de <strong>renouvellement</strong>', fresh: 'Nouvelle demande d’<strong>activation</strong>', org: 'Organisme', plan: 'Formule', contact: 'Contact', msg: 'Message', open: 'Ouvrir la console MASSAR', title: 'Console plateforme', subj: kind === 'renewal' ? 'Renouvellement' : 'Activation' },
@@ -136,7 +133,7 @@ function adminNewRequest({ lang = 'fr', ref, kind, orgName, orgType, plan, email
   const body = `
 <p>${kind === 'renewal' ? L.renewal : L.fresh}: <strong dir="ltr">${ref}</strong></p>
 ${box(`<strong>${L.org}:</strong> ${esc(orgName)} (${esc(ORG_LABEL[lang][orgType] || orgType)})<br>
-<strong>${L.plan}:</strong> ${PLAN_LABEL[lang][plan]}<br>
+<strong>${L.plan}:</strong> ${esc(planLabel_(lang, plan, planName))}${amount != null ? ` — ${fmtDzd(amount)}` : ''}<br>
 <strong>${L.contact}:</strong> ${esc(contactName || '—')} — <span dir="ltr">${esc(email)}</span> — <span dir="ltr">${esc(phone || '—')}</span><br>
 ${message ? `<strong>${L.msg}:</strong> ${esc(message)}` : ''}`)}
 ${btn(`${APP_URL()}/#/admin`, L.open)}`;
@@ -164,8 +161,8 @@ function passwordReset({ lang = 'ar', name, link }) {
 }
 
 // 5) Subscription activated / renewed
-function subscriptionActivated({ lang = 'ar', orgName, plan, endDate }) {
-  const planLabel = PLAN_LABEL[lang][plan];
+function subscriptionActivated({ lang = 'ar', orgName, plan, planName, endDate }) {
+  const planLabel = esc(planLabel_(lang, plan, planName));
   const T = {
     ar: { s: 'مسار — تم تفعيل اشتراك مؤسستكم', t: 'تم تأكيد الدفع وتفعيل الاشتراك', b: `<p>تم تفعيل <strong>${planLabel}</strong> لفائدة <strong>${esc(orgName)}</strong> إلى غاية <strong>${endDate}</strong>.</p>${btn(APP_URL(), 'الدخول إلى المنصة')}` },
     fr: { s: 'MASSAR — Abonnement activé', t: 'Paiement confirmé, abonnement activé', b: `<p>La <strong>${planLabel}</strong> est active pour <strong>${esc(orgName)}</strong> jusqu’au <strong>${endDate}</strong>.</p>${btn(APP_URL(), 'Accéder à la plateforme')}` },
@@ -211,5 +208,5 @@ ${groups[s].length > 25 ? `<li>… +${groups[s].length - 25}</li>` : ''}</ul>`).
 
 module.exports = {
   activationRequestReceived, adminNewRequest, invitation, passwordReset, subscriptionActivated, weeklyDigest,
-  PLAN_LABEL, STATUS_LABEL, PAY, APP_URL,
+  planLabel: planLabel_, STATUS_LABEL, PAY, APP_URL,
 };

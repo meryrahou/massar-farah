@@ -1,32 +1,48 @@
 /* MASSAR — landing page: login, activation request, password flows, Le Kiosque offers. */
 'use strict';
 
-function planCardsHtml({ compact = false, action = null } = {}) {
-  const p = S.config?.prices || { '1y': 180000, '2y': 320000 };
-  const pct = Math.max(0, Math.round((1 - p['2y'] / (2 * p['1y'])) * 100));
-  const plan = (id, featured) => `
+/** Kiosk offer cards, from the offers the platform admin publishes (Console → Offers). */
+function planCardsHtml({ compact = false, action = null, offers = null } = {}) {
+  const list = offers || S.config?.offers || [];
+  if (!list.length) return `<div class="p-4 rounded-2xl border border-dashed border-slate-300 text-xs text-slate-500 text-center">${esc(t('noOffers'))}</div>`;
+  return list.map(o => {
+    const featured = !!o.featured;
+    const badge = loc(o.badge);
+    const features = (o.features?.[S.lang] || o.features?.fr || o.features?.ar || []).slice(0, compact ? 3 : 10);
+    return `
     <div class="relative rounded-2xl p-4 ${featured ? 'border-2 border-massar-teal bg-massar-tealSoft/40' : 'border border-massar-border bg-massar-bg'}">
-      <span class="text-[11px] font-bold ${featured ? 'text-white bg-massar-teal' : 'text-massar-navy bg-white border border-slate-200'} px-2.5 py-0.5 rounded-full">${esc(t(featured ? 'mostPopular' : 'standardPlan'))}</span>
-      <div class="flex items-end justify-between gap-2 mt-2 flex-wrap">
-        <h4 class="text-sm font-extrabold text-massar-navy">${esc(t('plan_' + id))}</h4>
-        <div class="text-lg font-extrabold text-massar-teal whitespace-nowrap">${fmtMoney(p[id])} <span class="text-[11px] font-normal text-slate-500">${esc(t(id === '1y' ? 'perYear' : 'per2Years'))}</span></div>
+      ${badge ? `<span class="text-[11px] font-bold ${featured ? 'text-white bg-massar-teal' : 'text-massar-navy bg-white border border-slate-200'} px-2.5 py-0.5 rounded-full">${esc(badge)}</span>` : ''}
+      <div class="flex items-end justify-between gap-2 ${badge ? 'mt-2' : ''} flex-wrap">
+        <h4 class="text-sm font-extrabold text-massar-navy">${esc(loc(o.names) || planLabel(o.code))}</h4>
+        <div class="text-lg font-extrabold text-massar-teal whitespace-nowrap">${fmtMoney(o.price)} <span class="text-[11px] font-normal text-slate-500">${esc(perPeriod(o.months))}</span></div>
       </div>
-      <ul class="text-[11px] text-slate-600 space-y-1 mt-2.5">
-        ${(id === '1y' ? ['p1f1', 'p1f2', 'p1f3', 'p1f4'] : ['p2f1', 'p2f2', 'p2f3', 'p2f4']).slice(0, compact ? 3 : 4)
-          .map(k => `<li class="flex items-start gap-1.5"><i class="fa-solid fa-check text-massar-teal mt-0.5"></i><span>${esc(t(k, { pct }))}</span></li>`).join('')}
-      </ul>
-      ${action ? action(id, featured) : ''}
+      ${features.length ? `<ul class="text-[11px] text-slate-600 space-y-1 mt-2.5">
+        ${features.map(f => `<li class="flex items-start gap-1.5"><i class="fa-solid fa-check text-massar-teal mt-0.5"></i><span>${esc(f)}</span></li>`).join('')}
+      </ul>` : ''}
+      ${action ? action(o.code, featured) : ''}
     </div>`;
-  return plan('1y', false) + plan('2y', true);
+  }).join('');
+}
+
+/** The plan list of the activation form follows the offers on sale. */
+function fillPlanSelect() {
+  const sel = document.getElementById('registerPlan');
+  if (!sel) return;
+  const keep = sel.value;
+  const list = S.config?.offers || [];
+  sel.innerHTML = list.map(o => `<option value="${esc(o.code)}">${esc(loc(o.names) || planLabel(o.code))} — ${esc(fmtMoney(o.price))}</option>`).join('');
+  if (list.some(o => o.code === keep)) sel.value = keep;
+  else { const f = list.find(o => o.featured) || list[0]; if (f) sel.value = f.code; }
 }
 
 function renderLandingDynamic() {
   const plans = document.getElementById('landingPlans');
   if (plans) {
     plans.innerHTML = planCardsHtml({
-      action: id => `<button onclick="choosePlan('${id}')" class="mt-3 w-full py-2 rounded-xl ${id === '2y' ? 'bg-massar-teal hover:bg-massar-tealLight' : 'bg-massar-navy hover:bg-massar-navyDark'} text-white text-xs font-bold transition-colors">${esc(t('c2Btn'))}</button>`,
+      action: (id, featured) => `<button onclick="choosePlan('${esc(id)}')" class="mt-3 w-full py-2 rounded-xl ${featured ? 'bg-massar-teal hover:bg-massar-tealLight' : 'bg-massar-navy hover:bg-massar-navyDark'} text-white text-xs font-bold transition-colors">${esc(t('c2Btn'))}</button>`,
     });
   }
+  fillPlanSelect();
   const step3 = document.getElementById('payStep3');
   if (step3) step3.innerHTML = t('payStep3', { email: esc(S.config?.payment?.confirmEmail || '') });
   document.getElementById('heroPrimaryLbl').textContent = t(S.config?.demo ? 'demoCta' : 'requestCta');

@@ -63,13 +63,33 @@ CREATE TABLE IF NOT EXISTS institutions (
 CREATE TABLE IF NOT EXISTS subscriptions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   institution_id INTEGER NOT NULL REFERENCES institutions(id) ON DELETE CASCADE,
-  plan TEXT NOT NULL CHECK (plan IN ('1y','2y')),
+  plan TEXT NOT NULL,                       -- offer code (offers.code)
   start_date TEXT NOT NULL,
   end_date TEXT NOT NULL,
   payment_method TEXT,
   invoice_ref TEXT,
-  amount INTEGER,
+  amount INTEGER,                           -- price paid (snapshot)
+  months INTEGER,                           -- duration bought (snapshot)
+  plan_name TEXT,                           -- offer name in AR/FR/EN at the time (snapshot, JSON)
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Le Kiosque: offers edited by the platform admin. Requests and subscriptions keep a snapshot of the terms,
+-- so editing or retiring an offer never changes what a client already has.
+CREATE TABLE IF NOT EXISTS offers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,
+  months INTEGER NOT NULL CHECK (months BETWEEN 1 AND 120),
+  price INTEGER NOT NULL CHECK (price >= 0),
+  names TEXT NOT NULL,                      -- JSON {ar, fr, en}
+  features TEXT NOT NULL DEFAULT '{}',      -- JSON {ar: [...], fr: [...], en: [...]}
+  badge TEXT,                               -- JSON {ar, fr, en} or NULL
+  featured INTEGER NOT NULL DEFAULT 0,
+  visible INTEGER NOT NULL DEFAULT 1,       -- shown in the Kiosk
+  retired INTEGER NOT NULL DEFAULT 0,       -- removed from sale, kept for existing clients' history
+  sort INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS users (
@@ -111,7 +131,10 @@ CREATE TABLE IF NOT EXISTS activation_requests (
   kind TEXT NOT NULL DEFAULT 'new' CHECK (kind IN ('new','renewal')),
   org_name TEXT NOT NULL,
   org_type TEXT NOT NULL,
-  plan TEXT NOT NULL CHECK (plan IN ('1y','2y')),
+  plan TEXT NOT NULL,                       -- offer code (offers.code)
+  amount INTEGER,                           -- price quoted (snapshot)
+  months INTEGER,                           -- duration requested (snapshot)
+  plan_name TEXT,                           -- offer name in AR/FR/EN at the time (snapshot, JSON)
   contact_name TEXT,
   email TEXT NOT NULL,
   phone TEXT,
@@ -262,6 +285,31 @@ if (!db.prepare("SELECT 1 FROM pragma_table_info('email_outbox') WHERE name = 'a
       INSERT INTO org_history SELECT * FROM org_history_old;
       DROP TABLE org_history_old;
       COMMIT;`);
+  }
+}
+
+// migration: databases created when only the 1y / 2y plans existed — the plan column had a CHECK constraint.
+// The table is rebuilt without it (same rows, same ids), then the snapshot columns are added.
+for (const table of ['subscriptions', 'activation_requests']) {
+  const row = db.prepare('SELECT sql FROM sqlite_master WHERE type = ? AND name = ?').get('table', table);
+  const sql = row && (row.sql ?? row.SQL);
+  if (sql && /check\s*\(\s*plan\s+in\s*\(/i.test(sql)) {
+    const cols = db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all().map(c => c.name ?? c.NAME);
+    const def = SCHEMA.match(new RegExp(`CREATE TABLE IF NOT EXISTS ${table} \\([\\s\\S]*?\\n\\);`))[0];
+    const list = cols.join(', ');
+    db.exec('BEGIN');
+    try {
+      db.exec(`ALTER TABLE ${table} RENAME TO ${table}_old`);
+      db.exec(def);
+      db.exec(`INSERT INTO ${table} (${list}) SELECT ${list} FROM ${table}_old`);
+      db.exec(`DROP TABLE ${table}_old`);
+      db.exec('COMMIT');
+      console.log(`[db] ${table}: plan no longer limited to 1y / 2y (Kiosk offers)`);
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+  }
+  for (const [col, type] of [['amount', 'INTEGER'], ['months', 'INTEGER'], ['plan_name', 'TEXT']]) {
+    const has = db.prepare(`SELECT 1 FROM pragma_table_info('${table}') WHERE lower(name) = ?`).get(col);
+    if (!has) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
   }
 }
 

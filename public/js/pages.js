@@ -1024,7 +1024,7 @@ function auditText(raw) {
   const p = { ...(a.p || {}) };
   if (p.disp) p.disp = t('disp_' + p.disp);
   if (p.role) p.role = t('role_' + p.role);
-  if (p.plan) p.plan = t('plan_' + p.plan);
+  if (p.plan) p.plan = planLabel(p.plan);
   if (a.k === 'batch.approved' && !p.note) p.note = '—';
   Object.keys(p).forEach(k => { p[k] = esc(Array.isArray(p[k]) ? p[k].join(', ') : p[k]); });
   return t('a_' + a.k, p);
@@ -1357,7 +1357,7 @@ async function renderKiosque() {
           <span class="px-3 py-1 rounded-full text-xs font-extrabold ${current.active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}">${esc(t(current.active ? 'kqActive' : 'kqExpired'))}</span>
         </div>
         ${current.none ? `<p class="text-xs text-slate-500">${esc(t('kqNoSub'))}</p>` : `<div class="grid grid-cols-1 gap-3 text-xs">
-          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><span class="text-slate-500">${esc(t('kqPlan'))}</span><div class="font-extrabold text-massar-navy text-sm mt-0.5">${esc(t('plan_' + current.plan))}</div></div>
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><span class="text-slate-500">${esc(t('kqPlan'))}</span><div class="font-extrabold text-massar-navy text-sm mt-0.5">${esc(planLabel(current.plan, current.plan_name))}</div></div>
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><span class="text-slate-500">${esc(t('kqPeriod'))}</span><div class="font-extrabold text-massar-navy text-sm mt-0.5 font-latin"><span dir="ltr">${esc(current.start_date)} ➔ ${esc(current.end_date)}</span></div>
             ${current.active ? `<div class="text-[11px] font-bold ${current.daysLeft <= 60 ? 'text-amber-700' : 'text-emerald-700'} mt-1">${esc(t('kqDaysLeft', { n: current.daysLeft }))}</div>` : ''}</div>
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><span class="text-slate-500">${esc(t('kqPayment'))}</span><div class="font-bold text-massar-teal mt-0.5">${esc(t('pay_' + current.payment_method))}</div></div>
@@ -1367,15 +1367,17 @@ async function renderKiosque() {
           <div class="font-bold text-massar-navy"><i class="fa-solid fa-building-columns text-massar-teal rtl:ml-1 ltr:mr-1"></i>${esc(t('kqPayDetails'))}</div>
           <div>${esc(t('kqCcp'))} <strong class="font-latin" dir="ltr">${esc(pay.ccpAccount)}</strong> — ${esc(t('kqHolder'))} <strong>${esc(pay.ccpHolder)}</strong></div>
           <div>${esc(t('kqCheque'))} <strong>${esc(pay.chequePayee)}</strong></div>
+          ${pay.bankDetails ? `<div>${esc(t('kqBank'))} <strong>${esc(pay.bankDetails)}</strong></div>` : ''}
           <div>${esc(t('kqConfirmTo'))} <strong class="font-latin" dir="ltr">${esc(pay.confirmEmail)}</strong></div>
+          ${pay.note ? `<div class="text-slate-600 pt-1 border-t border-massar-teal/20">${esc(pay.note)}</div>` : ''}
         </div>
       </div>
 
       <div class="lg:col-span-7 bg-white rounded-2xl border border-massar-border p-5 sm:p-6 shadow-xs space-y-4">
         <h2 class="text-base font-extrabold text-massar-navy flex items-center gap-2"><i class="fa-solid fa-store text-massar-teal"></i>${esc(t('kqOffers'))}</h2>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          ${planCardsHtml({ action: id => admin
-            ? `<button onclick="requestRenewal('${id}')" class="mt-3 w-full py-2 rounded-xl ${id === '2y' ? 'bg-massar-teal hover:bg-massar-tealLight' : 'bg-massar-navy hover:bg-massar-navyDark'} text-white text-xs font-bold">${esc(t('kqRequestRenew'))}</button>`
+          ${planCardsHtml({ action: (id, featured) => admin
+            ? `<button onclick="requestRenewal('${esc(id)}')" class="mt-3 w-full py-2 rounded-xl ${featured ? 'bg-massar-teal hover:bg-massar-tealLight' : 'bg-massar-navy hover:bg-massar-navyDark'} text-white text-xs font-bold">${esc(t('kqRequestRenew'))}</button>`
             : '' })}
         </div>
         ${admin ? '' : `<p class="text-[11px] text-slate-500"><i class="fa-solid fa-circle-info"></i> ${esc(t('kqOnlyAdmin'))}</p>`}
@@ -1386,9 +1388,9 @@ async function renderKiosque() {
     <div class="bg-white rounded-2xl border border-massar-border p-5 shadow-xs">
       <h2 class="text-base font-extrabold text-massar-navy mb-3 flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left text-massar-teal"></i>${esc(t('kqHistory'))}</h2>
       <div class="space-y-2 text-xs">
-        ${requests.map(r => `<div class="p-3 rounded-xl bg-amber-50/60 border border-amber-200/70 flex flex-wrap justify-between gap-2"><span><strong class="font-latin">${esc(r.ref)}</strong> — ${esc(t('plan_' + r.plan))}</span><span class="font-bold flex items-center gap-2">${esc(t('rs_' + r.status))} • ${fmtDate(r.created_at)}
+        ${requests.map(r => `<div class="p-3 rounded-xl bg-amber-50/60 border border-amber-200/70 flex flex-wrap justify-between gap-2"><span><strong class="font-latin">${esc(r.ref)}</strong> — ${esc(planLabel(r.plan, r.plan_name))}${r.amount != null ? ` <span class="font-latin text-slate-500">• ${fmtMoney(r.amount)}</span>` : ''}</span><span class="font-bold flex items-center gap-2">${esc(t('rs_' + r.status))} • ${fmtDate(r.created_at)}
           <a href="/api/app/subscription/invoice/${encodeURIComponent(r.ref)}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded-lg border border-slate-200 hover:border-massar-teal text-massar-navy"><i class="fa-regular fa-file-pdf text-rose-600"></i> ${esc(t('proforma'))}</a></span></div>`).join('')}
-        ${history.map(h => `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap justify-between gap-2"><span><strong>${esc(t('plan_' + h.plan))}</strong> — <span class="font-latin" dir="ltr">${esc(h.start_date)} ➔ ${esc(h.end_date)}</span></span><span class="font-latin text-slate-500">${esc(h.invoice_ref || '')} • ${fmtMoney(h.amount)}</span></div>`).join('')}
+        ${history.map(h => `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap justify-between gap-2"><span><strong>${esc(planLabel(h.plan, h.plan_name))}</strong> — <span class="font-latin" dir="ltr">${esc(h.start_date)} ➔ ${esc(h.end_date)}</span></span><span class="font-latin text-slate-500">${esc(h.invoice_ref || '')} • ${fmtMoney(h.amount)}</span></div>`).join('')}
         ${!requests.length && !history.length ? `<div class="text-slate-500">${esc(t('noData'))}</div>` : ''}
       </div>
     </div>
@@ -1397,7 +1399,7 @@ async function renderKiosque() {
 
 async function requestRenewal(plan) {
   confirmDialog({
-    title: t('kqRequestRenew'), message: `<strong>${esc(t('plan_' + plan))}</strong> — ${fmtMoney(S.config.prices[plan])}<br><span class="text-xs text-slate-500">${t('payStep2')}</span>`, danger: false,
+    title: t('kqRequestRenew'), message: `<strong>${esc(planLabel(plan))}</strong> — ${fmtMoney((S.config.offers || []).find(o => o.code === plan)?.price)}<br><span class="text-xs text-slate-500">${t('payStep2')}</span>`, danger: false,
     onConfirm: async () => {
       try { const { ref } = await api('POST', '/api/app/subscription/renew', { plan }); closeModal(); showToast(t(S.config?.emailEnabled ? 'kqRenewSent' : 'kqRenewSentNoMail', { ref })); renderCurrentModule(); } catch (e) { toastErr(e); }
     },

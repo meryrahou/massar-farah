@@ -109,6 +109,14 @@ Le Kiosque, activated after payment (CCP / cheque / bank transfer).
 57. [x] Demo button: its own login allowance (300 / 15 min per address); password login unchanged (20 / 15 min)
 58. [x] Automated tests: `npm test` (API + engine, 17) and `npm run test:e2e` (browser, 9), GitHub Actions on every push
 
+## Round 7 — editable Kiosk (4 Dec 2026)
+59. [x] Console → Offers: add / edit / reorder / hide / remove / restore offers (AR/FR/EN names, badge, features;
+    months; price; highlighted), live preview, usage per offer; at least one offer stays on sale
+60. [x] Clients unaffected: requests and subscriptions keep a snapshot of price, duration and name; activation uses the
+    quoted terms; removed offers are retired (history) or deleted when never requested
+61. [x] Payment details editable in the console (CCP, cheque, proof email, bank transfer, note)
+62. [x] Migration of older databases (plan constraint removed, snapshots filled in); tests: API 24, browser 10
+
 ## Still open
 - Owner to send: ISO 15489 / ISO 30300 definition texts (#39)
 - Owner to provide: CCP account, invoice company details, VAT; email service (Brevo) in her name (#30)

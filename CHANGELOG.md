@@ -3,6 +3,26 @@
 All notable changes to MASSAR, newest first. Live: https://massar-f94f.onrender.com ·
 Requirements and work rounds: [`PLAN.md`](PLAN.md).
 
+## 2026-12-04 — Editable Kiosk offers
+
+### Added
+- **Console → Offers**: the platform admin adds, edits, reorders, hides, removes and restores the Kiosk offers (names,
+  badge and features in AR/FR/EN, duration in months, price, highlighted or not), with a live preview of the card and
+  the number of subscribed institutions and pending requests for each offer.
+- **Payment details** edited in the console (CCP, holder, cheque payee, proof email, optional bank transfer and note);
+  shown in the Kiosk, the request email and the proforma invoice.
+- The Kiosk, the home page, the activation form and the console all follow the published offers.
+
+### Changed
+- Requests and subscriptions keep a **snapshot** of the offer (price, duration, name): editing or removing an offer
+  never changes a client's subscription, a pending request or its proforma invoice. The console's request list now
+  shows the price quoted to the client (it used to show today's price).
+- A removed offer that was requested at least once is retired (kept for history, can be restored); one never requested
+  is deleted. At least one offer always stays on sale.
+- `PRICE_1Y` / `PRICE_2Y` only set the prices of the two original offers when a database is created.
+- Database: the plan columns no longer accept only `1y` / `2y` (one-time migration, rows and ids kept; snapshots filled
+  in for existing requests and subscriptions).
+
 ## 2026-12-04 — Navigation, approval workflow, notifications
 
 ### Added

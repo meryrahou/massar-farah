@@ -672,7 +672,7 @@ router.get('/subscription', (req, res) => {
   res.json({
     current: subscriptionOf(inst(req)),
     history: all('SELECT * FROM subscriptions WHERE institution_id = ? ORDER BY end_date DESC', inst(req)),
-    requests: all("SELECT ref, plan, status, created_at FROM activation_requests WHERE institution_id = ? ORDER BY id DESC LIMIT 10", inst(req)),
+    requests: all("SELECT ref, plan, amount, months, plan_name, status, created_at FROM activation_requests WHERE institution_id = ? ORDER BY id DESC LIMIT 10", inst(req)),
   });
 });
 
@@ -683,7 +683,7 @@ router.get('/subscription/invoice/:ref', wrap(async (req, res) => {
 }));
 
 router.post('/subscription/renew', A.requirePerm('subscription.manage'), wrap(async (req, res) => {
-  const plan = oneOf(req.body.plan, ['1y', '2y'], 'plan');
+  const plan = String(req.body.plan || '');            // checked against the Kiosk offers in createRequest
   const i = get('SELECT * FROM institutions WHERE id = ?', inst(req));
   const pending = get("SELECT ref FROM activation_requests WHERE institution_id = ? AND kind = 'renewal' AND status = 'awaiting_payment'", i.id);
   if (pending) throw new HttpError(409, 'renewal_pending', { ref: pending.ref });

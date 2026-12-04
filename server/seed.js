@@ -3,10 +3,12 @@ if (require.main === module) require('dotenv').config();
 const crypto = require('node:crypto');
 const { get, all, run, tx, getSetting, setSetting } = require('./db');
 const A = require('./auth');
+const { ensureOffers } = require('./offers');
 
 /** Ensure a platform super-admin exists. Runs on every boot; idempotent. */
 function bootstrap() {
   ensureSuperadmin();
+  ensureOffers();
   // Hosted without the launcher (e.g. Render): create the demo institution on first start, and reload it
   // once when the demo content shipped with the code is newer than the one stored in the database.
   if (process.env.DEMO_ENABLED === 'true' && process.env.DEMO_PASSWORD) {
@@ -19,6 +21,7 @@ function bootstrap() {
     }
     setSetting('demo_data_version', VERSION);
   }
+  ensureOffers();                        // snapshots for anything the demo just created
 }
 
 /**
@@ -203,6 +206,7 @@ function resetDemo() {
   if (u && u.institution_id) deleteInstitution(u.institution_id);
   seedDemo();
   setSetting('demo_data_version', require('./demo-data').VERSION);
+  ensureOffers();
 }
 
 module.exports = { bootstrap, seedDemo, resetDemo, deleteInstitution };

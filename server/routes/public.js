@@ -22,10 +22,12 @@ function invoiceToken(ref) {
 /** Send a request's proforma invoice as a PDF download. */
 async function sendProforma(res, r) {
   const pdf = await buildProforma({ ref: r.ref, kind: r.kind, createdAt: r.created_at, lang: r.lang, orgName: r.org_name, orgType: r.org_type,
-    contactName: r.contact_name, email: r.email, phone: r.phone, plan: r.plan });
+    contactName: r.contact_name, email: r.email, phone: r.phone, plan: r.plan, amount: r.amount, planName: r.plan_name });
   res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${proformaNumber(r.ref)}.pdf"` });
   res.send(pdf);
 }
+
+const { listOffers, planNames, requireOffer, termsOf } = require('../offers');
 
 const router = express.Router();
 
@@ -39,9 +41,13 @@ const ORG_TYPES = ['central_admin', 'local_authority', 'public_institution', 'pr
 
 router.get('/config', (_req, res) => {
   const p = tpl.PAY();
+  const offers = listOffers();
   res.json({
-    prices: { '1y': p.price1y, '2y': p.price2y },
-    payment: { ccpAccount: p.ccpAccount, ccpHolder: p.ccpHolder, chequePayee: p.chequePayee, confirmEmail: p.confirmEmail },
+    // Kiosk offers on sale (in order) and the names of every plan, retired ones included (labels in history)
+    offers: offers.map(({ code, months, price, names, features, badge, featured }) => ({ code, months, price, names, features, badge, featured })),
+    planNames: planNames(),
+    prices: Object.fromEntries(offers.map(o => [o.code, o.price])),
+    payment: { ccpAccount: p.ccpAccount, ccpHolder: p.ccpHolder, chequePayee: p.chequePayee, confirmEmail: p.confirmEmail, bankDetails: p.bankDetails, note: p.note },
     demo: process.env.DEMO_ENABLED === 'true',
     emailEnabled: require('../mailer').getMode() !== 'log',
     adminContact: process.env.PLATFORM_ADMIN_EMAIL || p.confirmEmail,
@@ -135,15 +141,23 @@ function nextRef() {
   return `REQ-${year}-${String(n).padStart(4, '0')}`;
 }
 
-async function createRequest({ kind, orgName, orgType, plan, contactName, emailAddr, phone, message, lng, institutionId = null }) {
+/**
+ * Record an activation / renewal request with a snapshot of the chosen offer's terms (price, duration, name):
+ * whatever happens to the offer later, this request — its proforma invoice and the subscription made from it —
+ * keeps these terms. `publicOnly`: only offers shown in the Kiosk (the platform admin may use a hidden one).
+ */
+async function createRequest({ kind, orgName, orgType, plan, contactName, emailAddr, phone, message, lng, institutionId = null, publicOnly = true }) {
+  const terms = termsOf(requireOffer(plan, { publicOnly }));
   const ref = nextRef();
-  run(`INSERT INTO activation_requests(ref, kind, org_name, org_type, plan, contact_name, email, phone, message, lang, institution_id)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?)`, ref, kind, orgName, orgType, plan, contactName, emailAddr, phone, message, lng, institutionId);
+  run(`INSERT INTO activation_requests(ref, kind, org_name, org_type, plan, amount, months, plan_name, contact_name, email, phone, message, lang, institution_id)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, ref, kind, orgName, orgType, terms.plan, terms.amount, terms.months, terms.plan_name,
+  contactName, emailAddr, phone, message, lng, institutionId);
+  plan = terms.plan;
 
-  const pdf = await buildProforma({ ref, kind, lang: lng, orgName, orgType, contactName, email: emailAddr, phone, plan });
+  const pdf = await buildProforma({ ref, kind, lang: lng, orgName, orgType, contactName, email: emailAddr, phone, plan, amount: terms.amount, planName: terms.plan_name });
   await sendMail({
     to: emailAddr,
-    ...tpl.activationRequestReceived({ lang: lng, ref, orgName, plan, contactName }),
+    ...tpl.activationRequestReceived({ lang: lng, ref, orgName, plan, planName: terms.plan_name, amount: terms.amount, contactName }),
     attachments: [{ filename: `${proformaNumber(ref)}.pdf`, content: pdf, contentType: 'application/pdf' }],
   });
 
@@ -152,7 +166,7 @@ async function createRequest({ kind, orgName, orgType, plan, contactName, emailA
   const extra = (process.env.PLATFORM_ADMIN_EMAIL || '').toLowerCase();
   if (extra && !admins.has(extra)) admins.set(extra, process.env.PLATFORM_ADMIN_LANG || 'ar');
   for (const [to, l] of admins) {
-    await sendMail({ to, ...tpl.adminNewRequest({ lang: lang(l), ref, kind, orgName, orgType, plan, email: emailAddr, phone, contactName, message }) });
+    await sendMail({ to, ...tpl.adminNewRequest({ lang: lang(l), ref, kind, orgName, orgType, plan, planName: terms.plan_name, amount: terms.amount, email: emailAddr, phone, contactName, message }) });
   }
   return ref;
 }
@@ -164,7 +178,7 @@ router.post('/requests', formLimiter, wrap(async (req, res) => {
     kind: 'new',
     orgName: str(b.org_name, { max: 200, required: true, field: 'org_name' }),
     orgType: oneOf(b.org_type, ORG_TYPES, 'org_type'),
-    plan: oneOf(b.plan, ['1y', '2y'], 'plan'),
+    plan: String(b.plan || ''),                     // checked against the Kiosk offers in createRequest
     contactName: str(b.contact_name, { max: 120, field: 'contact_name' }),
     emailAddr: email(b.email),
     phone: str(b.phone, { max: 40, field: 'phone' }),

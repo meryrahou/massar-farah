@@ -178,3 +178,69 @@ test('getting-started checklist guides a brand-new institution', async ({ page, 
   await expect(page.locator('#setupChecklist')).toBeVisible();
   noErrors(page);
 });
+
+test('platform admin manages the Kiosk offers; visitors and institutions see them', async ({ page, browser }) => {
+  await signIn(page, { email: ADMIN.email, lang: 'en' });
+  await page.evaluate(() => { adminTab = 'offers'; return renderCurrentModule(); });
+  await expect(page.locator('[data-offer]')).toHaveCount(2);
+
+  // add an offer — the preview follows the form
+  await page.click('button[onclick="openOfferModal()"]');
+  const form = page.locator('#offerForm');
+  await form.locator('[name=months]').fill('6');
+  await form.locator('[name=price]').fill('90000');
+  await form.locator('[name=name_ar]').fill('باقة ستة أشهر');
+  await form.locator('[name=name_fr]').fill('Formule 6 mois');
+  await form.locator('[name=name_en]').fill('6-month plan');
+  await form.locator('[name=badge_en]').fill('New');
+  await form.locator('[name=features_en]').fill('Everything in the annual plan\nShort commitment');
+  await expect(page.locator('#offerPreview')).toContainText('6-month plan');
+  await expect(page.locator('#offerPreview')).toContainText('/ 6 months');
+  await expect(page.locator('#offerPreview li')).toHaveCount(2);
+  await form.locator('[type=submit]').click();
+  await expect(page.locator('[data-offer]').filter({ hasText: '6-month plan' })).toBeVisible();
+
+  // a visitor sees it on the home page and in the activation form
+  const visitor = await browser.newPage();
+  await visitor.addInitScript(() => localStorage.setItem('massar_lang', 'en'));
+  await visitor.goto('/');
+  await expect(visitor.locator('#landingPlans')).toContainText('6-month plan');
+  await expect(visitor.locator('#registerPlan option')).toHaveCount(3);
+
+  // edit the price
+  const card = page.locator('[data-offer]').filter({ hasText: '6-month plan' });
+  await card.locator('button[onclick^="openOfferModal"]').click();
+  await page.locator('#offerForm [name=price]').fill('95000');
+  await page.locator('#offerForm [type=submit]').click();
+  await expect(page.locator('[data-offer]').filter({ hasText: '6-month plan' })).toContainText('95');
+
+  // hide → gone for visitors
+  await page.locator('[data-offer]').filter({ hasText: '6-month plan' }).locator('button[onclick^="setOfferVisible"]').click();
+  await expect(page.locator('[data-offer]').filter({ hasText: '6-month plan' })).toContainText('Hidden');
+  await visitor.reload();
+  await expect(visitor.locator('#landingPlans')).not.toContainText('6-month plan');
+  await expect(visitor.locator('#registerPlan option')).toHaveCount(2);
+
+  // remove (never requested → deleted)
+  await page.locator('[data-offer]').filter({ hasText: '6-month plan' }).locator('button[onclick^="removeOffer"]').click();
+  await expect(page.locator('#customModalContent')).toContainText('deleted for good');
+  await page.locator('#confirmForm [type=submit]').click();
+  await expect(page.locator('[data-offer]').filter({ hasText: '6-month plan' })).toHaveCount(0);
+
+  // payment details
+  await page.fill('#paymentForm [name=bankDetails]', 'BNA — RIB 001 99');
+  await page.click('#paymentForm [type=submit]');
+  await visitor.reload();
+  await expect.poll(() => visitor.evaluate(async () => (await (await fetch('/api/config')).json()).payment.bankDetails)).toBe('BNA — RIB 001 99');
+  await visitor.close();
+
+  // an institution's Kiosk shows the offers on sale, its own plan, and the bank details
+  const inst = await browser.newPage();
+  await signIn(inst, { lang: 'en' });
+  await inst.evaluate(() => navigateTo('kiosque'));
+  await expect(inst.locator('#moduleContainer')).toContainText('2-year plan (24 months)');
+  await expect(inst.locator('#moduleContainer')).toContainText('BNA — RIB 001 99');
+  await expect(inst.locator('button[onclick^="requestRenewal"]')).toHaveCount(2);
+  noErrors(page); noErrors(inst);
+  await inst.close();
+});

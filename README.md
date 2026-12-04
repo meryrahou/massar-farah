@@ -99,9 +99,13 @@ on a real Algerian schedule, and 107 record cards in every status.
 
 **Platform**
 - Multi-tenant: every row carries `institution_id`; every query is scoped to the signed-in user's institution.
-- Paid access (1 or 2 years) through *Le Kiosque*: activation request → **proforma invoice PDF** (Arabic + French/English)
+- Paid access through *Le Kiosque*: activation request → **proforma invoice PDF** (Arabic + French/English)
   → payment (CCP / cheque / transfer) → activation by the platform admin. An expired subscription makes the workspace read-only.
-- Platform console: requests, institutions, subscriptions, users of any institution, sent emails, demo reset.
+- **Editable offers** (Console → Offers): the platform admin adds, edits, reorders, hides and removes the Kiosk offers —
+  names, badge and features in AR/FR/EN, duration in months, price — with a live preview, and edits the payment details.
+  **Clients are never affected:** each request and subscription keeps a snapshot of the price, duration and name it was
+  made with; a removed offer stays in the history of those who bought it (an offer never requested is simply deleted).
+- Platform console: requests, institutions, subscriptions, offers, users of any institution, sent emails, demo reset.
 
 ---
 
@@ -162,8 +166,8 @@ prints a `https://….trycloudflare.com` link that works while the window is ope
 ## Tests
 | Command | What it checks | Time |
 |---|---|---|
-| `npm test` | due-date engine, logins and rate limits, roles and scopes, card history, batch approval, audit filters, search, setup checklist, platform-admin settings, demo auto-reload — against a real server | ~6 s |
-| `npm run test:e2e` | the interface in a real browser: every page in AR/FR/EN, search → card, dashboard → filtered list, sorting, “show more”, notifications, card panel edits, batch approval, audit filters, getting-started checklist | ~20 s |
+| `npm test` | due-date engine, logins and rate limits, roles and scopes, card history, batch approval, audit filters, search, setup checklist, platform-admin settings, demo auto-reload, Kiosk offers (clients keep their terms), migration of older databases — against a real server | ~8 s |
+| `npm run test:e2e` | the interface in a real browser: every page in AR/FR/EN, search → card, dashboard → filtered list, sorting, “show more”, notifications, card panel edits, batch approval, audit filters, getting-started checklist, managing offers | ~25 s |
 | `npm run test:all` | both | |
 
 Each run starts its own MASSAR server on a throw-away database with fresh demo data — your `.env` and your data are
@@ -210,8 +214,8 @@ Email wording (AR/FR/EN) is in `server/emails/templates.js`.
 |---|---|
 | `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `SUPERADMIN_LANG` | platform admin login — applied on every start: change them in Render → Environment (the service restarts) and the new email / password work right away |
 | `PLATFORM_ADMIN_EMAIL` | receives “new request” notices; shown as the contact for password help |
-| `PAYMENT_CCP_ACCOUNT`, `PAYMENT_CCP_HOLDER`, `PAYMENT_CHEQUE_PAYEE`, `PAYMENT_CONFIRM_EMAIL` | payment instructions (site, emails, invoice) |
-| `PRICE_1Y`, `PRICE_2Y` | plan prices in DA (default 180 000 / 320 000) |
+| `PAYMENT_CCP_ACCOUNT`, `PAYMENT_CCP_HOLDER`, `PAYMENT_CHEQUE_PAYEE`, `PAYMENT_CONFIRM_EMAIL` | default payment instructions — once saved in **Console → Offers → Payment details**, those values are used instead |
+| `PRICE_1Y`, `PRICE_2Y` | prices of the two original offers when the database is created (default 180 000 / 320 000); afterwards prices are edited in **Console → Offers** |
 | `INVOICE_ISSUER_*`, `INVOICE_VAT_RATE` | company details and VAT on the proforma invoice (empty lines are left out) |
 | `DEMO_ENABLED`, `DEMO_EMAIL`, `DEMO_PASSWORD` | demo institution and its button on the home page |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | cloud database (hosting); without them a local SQLite file is used |
@@ -219,7 +223,8 @@ Email wording (AR/FR/EN) is in `server/emails/templates.js`.
 | `CRON_SECRET`, `DIGEST_CRON`, `DIGEST_TZ` | weekly summary trigger and schedule |
 | `APP_URL` | public address used in links (automatic on Render and with the launcher) |
 
-**Still placeholders:** the CCP account number, invoice company details (RC, NIF, NIS, AI, address) and VAT.
+**Still placeholders:** the CCP account number (set it in Console → Offers → Payment details), invoice company details
+(RC, NIF, NIS, AI, address) and VAT.
 
 ---
 
@@ -231,6 +236,7 @@ server/                Express API (Node.js, no build step)
   auth.js              scrypt passwords, sessions, tokens, role permissions
   lifecycle.js         deterministic due-date engine
   services.js          scoping (who sees what), enriched cards, alerts, audit, notifications
+  offers.js            Kiosk offers, request / subscription snapshots, payment details
   routes/              public (auth, requests, invoices) · app (institution) · admin (platform console)
   invoice.js           bilingual proforma invoice PDF (font: Amiri, OFL)
   digest.js            weekly summary · push.js desktop notifications · mailer.js email

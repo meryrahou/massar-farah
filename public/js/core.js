@@ -27,6 +27,22 @@ const subActive = () => !!S.me?.subscription?.active;
 const isSuper = () => S.me?.user?.role === 'superadmin';
 const fmtNum = n => Number(n || 0).toLocaleString(S.lang === 'ar' ? 'ar-DZ' : S.lang === 'fr' ? 'fr-FR' : 'en-US');
 const fmtMoney = n => `${Number(n || 0).toLocaleString('fr-FR')} ${S.lang === 'ar' ? 'دج' : 'DA'}`;
+/** A {ar, fr, en} text in the interface language. */
+const loc = obj => (obj ? obj[S.lang] || obj.fr || obj.ar || obj.en || '' : '');
+/**
+ * Name of a plan in the interface language: the request's / subscription's own snapshot first (what the client
+ * bought), else the offer (retired ones included), else the built-in label.
+ */
+function planLabel(code, snapshot) {
+  let n = snapshot;
+  if (typeof n === 'string') { try { n = JSON.parse(n); } catch (_) { n = null; } }
+  n = (n && typeof n === 'object' ? n : null) || S.config?.planNames?.[code];
+  const name = loc(n);
+  if (name) return name;
+  return I18N.ar[`plan_${code}`] ? t(`plan_${code}`) : String(code || '');
+}
+/** "/ year", "/ 2 years", "/ 6 months". */
+const perPeriod = months => (months % 12 === 0 ? (months === 12 ? t('perYear') : t('perNYears', { n: months / 12 })) : t('perNMonths', { n: months }));
 function fmtDate(iso, withTime = false) {
   if (!iso) return t('none');
   const d = new Date(iso.length <= 10 ? iso + 'T00:00:00' : iso.replace(' ', 'T') + (iso.includes('Z') || iso.length <= 10 ? '' : 'Z'));
@@ -749,7 +765,7 @@ function renderAdminBellPanel(panel) {
           r.status === 'payment_received' ? 'fa-money-check-dollar' : 'fa-hourglass-half',
           r.status === 'payment_received' ? 'bg-sky-50 text-sky-600 border-sky-200' : 'bg-amber-50 text-amber-600 border-amber-200',
           `<span class="font-latin">${esc(r.ref)}</span> — ${esc(r.org_name)}`,
-          `${esc(t('kind_' + r.kind))} • ${esc(t('plan_' + r.plan))} • ${esc(t('rs_' + r.status))} • ${esc(relTime(r.created_at))}`, isNew(`r${r.id}:${r.status}`))).join('') : ''}
+          `${esc(t('kind_' + r.kind))} • ${esc(planLabel(r.plan, r.plan_name))} • ${esc(t('rs_' + r.status))} • ${esc(relTime(r.created_at))}`, isNew(`r${r.id}:${r.status}`))).join('') : ''}
       ${b.subscriptions.length ? section(t('bellSubs')) + b.subscriptions.map(x => row(`adminGo('institutions', '[data-inst=&quot;${x.id}&quot;]')`,
           x.expired ? 'fa-lock' : 'fa-calendar-xmark', x.expired ? 'bg-rose-50 text-rose-600 border-rose-200' : 'bg-amber-50 text-amber-600 border-amber-200',
           esc(x.name), esc(x.expired ? t('subExpiredOn', { d: x.end_date }) : t('subExpiresIn', { n: x.daysLeft, d: x.end_date })), isNew(`s${x.id}:${x.expired ? 'x' : 'soon'}`))).join('') : ''}
@@ -804,7 +820,7 @@ async function boot() {
   applyStaticI18n();
   document.getElementById('langSwitcher').addEventListener('change', () => { try { sessionStorage.setItem('massar_lang_chosen', '1'); } catch (_) { /* ignore */ } });
 
-  try { S.config = await api('GET', '/api/config'); } catch (_) { S.config = { prices: { '1y': 180000, '2y': 320000 }, payment: {} }; }
+  try { S.config = await api('GET', '/api/config'); } catch (_) { S.config = { offers: [], planNames: {}, prices: {}, payment: {} }; }
   renderLandingDynamic();
 
   const hash = location.hash || '';

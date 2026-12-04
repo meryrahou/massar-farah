@@ -74,7 +74,7 @@ const L = {
     title: 'فاتورة شكلية', no: 'رقم', date: 'التاريخ', valid: 'صالحة لمدة 30 يوماً', ref: 'مرجع الطلب',
     from: 'المورّد', to: 'العميل', type: 'طبيعة الهيئة', contact: 'المسؤول',
     designation: 'البيان', qty: 'الكمية', unit: 'سعر الوحدة', total: 'المجموع',
-    item: p => `اشتراك منصة مسار — ${p === '2y' ? 'باقة سنتين — 24 شهراً' : 'باقة سنة كاملة — 12 شهراً'}`,
+    item: name => `اشتراك منصة مسار — ${name}`, bank: 'تحويل بنكي:',
     renewal: 'تجديد', ht: 'المجموع دون رسوم', vat: r => `الرسم على القيمة المضافة ${r}%`, ttc: 'المبلغ الواجب دفعه', dzd: 'دج',
     payTitle: 'طريقة الدفع', ccp: 'تحويل إلى الحساب البريدي الجاري CCP:', holder: 'باسم', cheque: 'أو صك باسم', quote: r => `يرجى ذكر المرجع ${r} عند الدفع.`,
     proof: e => `بعد الدفع، أرسلوا نسخة من وصل الدفع أو الصك إلى ${e} ليتم إنشاء حساب المؤسسة.`,
@@ -85,7 +85,7 @@ const L = {
     title: 'Facture proforma', no: 'N°', date: 'Date', valid: 'Valable 30 jours', ref: 'Réf. demande',
     from: 'Émetteur', to: 'Client', type: 'Nature', contact: 'Responsable',
     designation: 'Désignation', qty: 'Qté', unit: 'Prix unitaire', total: 'Total',
-    item: p => `Abonnement plateforme MASSAR — ${p === '2y' ? 'Formule 2 ans (24 mois)' : 'Formule 1 an (12 mois)'}`,
+    item: name => `Abonnement plateforme MASSAR — ${name}`, bank: 'Virement bancaire :',
     renewal: 'Renouvellement', ht: 'Total HT', vat: r => `TVA ${r} %`, ttc: 'Net à payer', dzd: 'DA',
     payTitle: 'Modalités de paiement', ccp: 'Virement CCP :', holder: 'titulaire', cheque: 'ou chèque à l’ordre de', quote: r => `Merci de rappeler la référence ${r} lors du paiement.`,
     proof: e => `Après paiement, envoyez une copie du reçu ou du chèque à ${e} pour la création du compte.`,
@@ -96,7 +96,7 @@ const L = {
     title: 'Proforma invoice', no: 'No.', date: 'Date', valid: 'Valid for 30 days', ref: 'Request ref.',
     from: 'Issued by', to: 'Client', type: 'Type', contact: 'Contact',
     designation: 'Description', qty: 'Qty', unit: 'Unit price', total: 'Total',
-    item: p => `MASSAR platform subscription — ${p === '2y' ? '2-year plan (24 months)' : '1-year plan (12 months)'}`,
+    item: name => `MASSAR platform subscription — ${name}`, bank: 'Bank transfer:',
     renewal: 'Renewal', ht: 'Total excl. VAT', vat: r => `VAT ${r}%`, ttc: 'Amount due', dzd: 'DZD',
     payTitle: 'Payment', ccp: 'CCP transfer:', holder: 'holder', cheque: 'or cheque payable to', quote: r => `Please quote reference ${r} with your payment.`,
     proof: e => `After paying, email a copy of the receipt or cheque to ${e} so the account can be created.`,
@@ -109,14 +109,18 @@ const proformaNumber = ref => String(ref).replace(/^REQ-/, 'PF-');
 
 /**
  * @param {{ref:string, kind:'new'|'renewal', createdAt?:string, lang:'ar'|'fr'|'en', orgName:string, orgType:string,
- *          contactName?:string, email:string, phone?:string, plan:'1y'|'2y'}} r
+ *          contactName?:string, email:string, phone?:string, plan:string, amount?:number, planName?:string|object}} r
+ *   amount / planName: the request's snapshot (what the client was quoted); without them, the offer's current terms.
  * @returns {Promise<Buffer>}
  */
 function buildProforma(r) {
   const A = L.ar;
   const B = r.lang === 'en' ? L.en : L.fr;
   const p = tpl.PAY();
-  const ht = r.plan === '2y' ? p.price2y : p.price1y;
+  const offers = require('./offers');
+  const ht = Number(r.amount ?? offers.offerByCode(r.plan)?.price ?? 0);
+  const nameAr = offers.planName(r.plan, 'ar', r.planName);
+  const nameB = offers.planName(r.plan, r.lang === 'en' ? 'en' : 'fr', r.planName);
   const vatRate = Number(process.env.INVOICE_VAT_RATE || 0);
   const vat = Math.round(ht * vatRate / 100);
   const ttc = ht + vat;
@@ -216,9 +220,9 @@ function buildProforma(r) {
 
     const desc = cols[0];
     doc.font('B').fontSize(10).fillColor(NAVY);
-    let dy = rtlPara(doc, `${r.kind === 'renewal' ? `${A.renewal} — ` : ''}${A.item(r.plan)}`, desc.right - 6, y + 8, desc.w - 12);
+    let dy = rtlPara(doc, `${r.kind === 'renewal' ? `${A.renewal} — ` : ''}${A.item(nameAr)}`, desc.right - 6, y + 8, desc.w - 12);
     doc.font('R').fontSize(9).fillColor(GREY);
-    dy = ltrPara(doc, `${r.kind === 'renewal' ? `${B.renewal} — ` : ''}${B.item(r.plan)}`, desc.left + 6, dy + 2, desc.w - 12);
+    dy = ltrPara(doc, `${r.kind === 'renewal' ? `${B.renewal} — ` : ''}${B.item(nameB)}`, desc.left + 6, dy + 2, desc.w - 12);
     const rowH = dy - y + 8;
     doc.font('R').fontSize(10).fillColor(NAVY);
     const cell = (c, s) => doc.text(s, c.left + (c.w - doc.widthOfString(s)) / 2, y + rowH / 2 - 6, { lineBreak: false });
@@ -255,12 +259,14 @@ function buildProforma(r) {
     const arLines = [
       `${A.ccp} ${p.ccpAccount} — ${A.holder} ${p.ccpHolder}`,
       `${A.cheque} ${p.chequePayee}`,
+      ...(p.bankDetails ? [`${A.bank} ${p.bankDetails}`] : []),
       A.quote(r.ref),
       A.proof(p.confirmEmail),
     ];
     const frLines = [
       `${B.ccp} ${p.ccpAccount} — ${B.holder} ${p.ccpHolder}`,
       `${B.cheque} ${p.chequePayee}`,
+      ...(p.bankDetails ? [`${B.bank} ${p.bankDetails}`] : []),
       B.quote(r.ref),
       B.proof(p.confirmEmail),
     ];
