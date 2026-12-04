@@ -6,6 +6,7 @@
 
   /* ---- surfaces ---- */
   html.dark .bg-white, html.dark .focus\:bg-white:focus { background-color: #111c2b; }
+  html.dark .ring-white { --tw-ring-color: #111c2b; }   /* rings that separate icons from a white panel */
   html.dark .bg-slate-50, html.dark .bg-massar-bg, html.dark .hover\:bg-slate-50:hover, html.dark .hover\:bg-massar-bg:hover { background-color: #15233a; }
   html.dark .bg-slate-50\/70, html.dark .bg-slate-50\/60 { background-color: rgba(21, 35, 58, .7); }
   html.dark .bg-slate-100, html.dark .bg-slate-100\/80, html.dark .hover\:bg-slate-100:hover { background-color: #1b2b42; }

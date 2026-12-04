@@ -474,6 +474,7 @@ async function selectSearchResult(i) {
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && S.me && !isSuper()) {
     e.preventDefault();
+    if (typeof closeCardDrawer === 'function') closeCardDrawer();   // the panel's backdrop would cover the results
     const input = document.getElementById('globalSearchInput');
     input.focus(); input.select();
   }
