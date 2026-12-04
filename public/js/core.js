@@ -658,7 +658,8 @@ function activityContent(n) {
   if (a && a.k) {
     const p = { ...(a.p || {}) };
     if (p.disp) p.disp = t('disp_' + p.disp);
-    return { icon: a.k === 'card.approved' ? 'fa-stamp text-emerald-600 bg-emerald-50 border-emerald-200' : 'fa-circle-info text-massar-teal bg-massar-tealSoft border-massar-teal/20',
+    if ('note' in p && !p.note) p.note = '—';
+    return { icon: /approved$/.test(a.k) ? 'fa-stamp text-emerald-600 bg-emerald-50 border-emerald-200' : 'fa-circle-info text-massar-teal bg-massar-tealSoft border-massar-teal/20',
       title: t(`n_${a.k}_title`, p), body: t(`n_${a.k}_body`, p) };
   }
   return { icon: 'fa-envelope-open-text text-massar-teal bg-massar-tealSoft border-massar-teal/20', title: n.title, body: n.body || '' };

@@ -426,6 +426,49 @@ router.post('/workflow/:id/approve', A.requirePerm('workflow.approve'), wrap((re
   res.json({ ok: true });
 }));
 
+/**
+ * Batch approval: several due cards approved at once under one record reference (one PV for a
+ * destruction / transfer campaign). Cards that cannot be approved are skipped and reported.
+ */
+router.post('/workflow/approve-batch', A.requirePerm('workflow.approve'), wrap((req, res) => {
+  const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter(n => Number.isInteger(n) && n > 0))];
+  if (!ids.length) throw bad('required', { field: 'ids' });
+  if (ids.length > 500) throw bad('too_many', { field: 'ids' });
+  const note = str(req.body?.note, { max: 500, field: 'note' });
+  const scope = scopeUnitIds(req.user);
+  const approved = [];
+  const skipped = [];
+  tx(() => {
+    for (const id of ids) {
+      const c = get(`SELECT c.*, r.current_years, r.intermediate_years, r.disposition FROM cards c JOIN tgda_rules r ON r.id = c.rule_id
+                     WHERE c.id = ? AND c.institution_id = ?`, id, inst(req));
+      if (!c || !inScope(scope, c.unit_id)) { skipped.push({ id, reason: 'not_found' }); continue; }
+      if (c.stage === 'approved') { skipped.push({ id, ref: c.ref_code, reason: 'already_approved' }); continue; }
+      if (computeLifecycle(c, c).yearsRemaining > 0) { skipped.push({ id, ref: c.ref_code, reason: 'not_due_yet' }); continue; }
+      run("UPDATE cards SET stage='approved', action_taken=?, approved_by=?, approved_at=datetime('now'), updated_at=datetime('now') WHERE id = ?",
+        JSON.stringify({ disp: c.disposition, note, batch: ids.length }), req.user.name, c.id);
+      audit(req.user, inst(req), 'approval', J('card.approved', { id: c.id, ref: c.ref_code, disp: c.disposition, note }));
+      approved.push({ id: c.id, ref: c.ref_code, subject: c.subject, disp: c.disposition, created_by: c.created_by });
+    }
+    if (!approved.length) return;
+    const byDisp = {};
+    approved.forEach(a => { byDisp[a.disp] = (byDisp[a.disp] || 0) + 1; });
+    audit(req.user, inst(req), 'approval', J('batch.approved', { n: approved.length, note, refs: approved.map(a => a.ref) }));
+    // One notification per person concerned (archive director, archivists, authors of the cards).
+    const creators = [...new Set(approved.map(a => a.created_by).filter(Boolean))];
+    const recipients = all(`SELECT id FROM users WHERE institution_id = ? AND active = 1 AND id <> ?
+                              AND (role IN ('admin','supervisor') ${creators.length ? `OR id IN (${creators.map(() => '?').join(',')})` : ''})`,
+      inst(req), req.user.id, ...creators);
+    const title = approved.length === 1
+      ? J('card.approved', { ref: approved[0].ref, subject: approved[0].subject, disp: approved[0].disp, by: req.user.name })
+      : J('batch.approved', { n: approved.length, note, by: req.user.name });
+    const link = approved.length === 1 ? `#/lifecycle/card/${approved[0].id}` : '#/workflow';
+    recipients.forEach(u => notify(u.id, title, '', link));
+  });
+  if (!approved.length) throw new HttpError(409, 'nothing_to_approve', { skipped });
+  res.json({ approved: approved.map(({ id, ref, disp }) => ({ id, ref, disp })), skipped });
+}));
+
 router.get('/audit', A.requirePerm('audit.read'), (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 100, req.query.export ? 20000 : 500);
   const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;

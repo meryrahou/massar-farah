@@ -808,26 +808,17 @@ async function renderWorkflow() {
   let logs = [];
   if (can('audit.read')) logs = (await api('GET', '/api/app/audit?limit=50')).logs;
   auditCursor = logs.length === 50 ? logs[logs.length - 1].id : null;
-  const approver = can('workflow.approve');
   return `<div class="space-y-6">
     ${pageHeader(t('wfTitle'), t('wfDesc'))}
     <div class="bg-white rounded-2xl border border-massar-border p-5 sm:p-6 shadow-xs">
-      <h2 class="text-base font-extrabold text-massar-navy mb-4 flex items-center gap-2"><i class="fa-solid fa-clipboard-check text-massar-teal"></i><span>${esc(t('wfQueue', { n: pending.length }))}</span></h2>
-      ${pending.length ? `<div id="wfQueue" class="space-y-3">${capped(pending.map(item => `
-        <div data-card="${item.id}" class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div class="space-y-1 cursor-pointer group" onclick="openCardDrawer(${item.id})" title="${esc(t('cdOpen'))}">
-            <div class="flex flex-wrap items-center gap-2"><span class="font-latin font-extrabold text-sm text-massar-navy">${esc(item.ref_code)}</span>${statusBadge(item.status)}
-              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-massar-navy text-white">${esc(t('wfDisp', { d: t('disp_' + item.disposition) }))}</span></div>
-            <div class="text-sm font-bold text-slate-800">${esc(item.subject)}</div>
-            <div class="text-xs text-slate-500">${t('wfMeta', { unit: esc(item.unit_name), loc: esc(item.location || t('none')), due: item.dueYear })}</div>
-          </div>
-          <div class="shrink-0">
-            ${item.yearsRemaining > 0 ? `<span class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-500 inline-block">${esc(t('notDueYet', { y: item.dueYear }))}</span>`
-              : approver ? `<button onclick="openApproveModal(${item.id})" class="px-4 py-2.5 rounded-xl bg-massar-teal hover:bg-massar-tealLight text-white text-xs font-bold flex items-center gap-1.5 shadow-xs"><i class="fa-solid fa-stamp"></i><span>${esc(t('approve_' + item.disposition))}</span></button>`
-              : `<span class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-500 inline-block">${esc(t('noApprovePerm'))}</span>`}
-          </div>
-        </div>`))}</div>${moreButton('wfQueue', pending.length)}` : `<div class="p-6 text-center bg-slate-50 rounded-xl text-xs text-slate-500">${esc(t('wfEmpty'))}</div>`}
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 class="text-base font-extrabold text-massar-navy flex items-center gap-2"><i class="fa-solid fa-clipboard-check text-massar-teal"></i><span>${esc(t('wfQueue', { n: pending.length }))}</span></h2>
+        <div id="wfChips" class="flex flex-wrap items-center gap-1.5"></div>
+      </div>
+      <div id="wfToolbar"></div>
+      <div id="wfQueueBox"></div>
     </div>
+    <div id="wfBar" class="hidden sticky bottom-4 z-30"></div>
 
     <div class="bg-white rounded-2xl border border-massar-border shadow-xs overflow-hidden">
       <div class="p-4 border-b border-slate-200 bg-massar-navy text-white flex flex-wrap items-center justify-between gap-2">
@@ -846,6 +837,110 @@ async function renderWorkflow() {
   </div>`;
 }
 
+// ---- approval queue: filtering by disposition, selection, batch approval
+const wfFilter = { disp: '' };
+let wfSel = new Set();
+const wfApprovable = x => x.yearsRemaining <= 0 && x.stage !== 'approved';
+const wfVisible = () => workflowCache.filter(x => !wfFilter.disp || x.disposition === wfFilter.disp);
+afterRender.workflow = () => { wfSel = new Set([...wfSel].filter(id => workflowCache.some(x => x.id === id && wfApprovable(x)))); drawWorkflowQueue(); };
+
+function setWfFilter(d) { wfFilter.disp = d; wfSel.clear(); drawWorkflowQueue(); }
+function toggleWfSel(id, on) { if (on) wfSel.add(id); else wfSel.delete(id); drawWfSelection(); }
+function toggleWfAll(on) {
+  wfVisible().filter(wfApprovable).forEach(x => (on ? wfSel.add(x.id) : wfSel.delete(x.id)));
+  drawWfSelection();
+  document.querySelectorAll('#wfQueue input[data-sel]').forEach(cb => { cb.checked = wfSel.has(Number(cb.dataset.sel)); });
+}
+function clearWfSel() { toggleWfAll(false); }
+
+function drawWorkflowQueue() {
+  const box = document.getElementById('wfQueueBox');
+  if (!box) return;
+  const approver = can('workflow.approve') && subActive();
+  const list = wfVisible();
+  // disposition chips
+  const counts = {}; workflowCache.forEach(x => { counts[x.disposition] = (counts[x.disposition] || 0) + 1; });
+  const chip = (d, label, n) => `<button type="button" onclick="setWfFilter('${d}')" class="px-2.5 py-1 rounded-full border text-[11px] font-bold transition-colors ${wfFilter.disp === d ? 'bg-massar-navy text-white border-massar-navy' : 'bg-white text-massar-navy border-slate-200 hover:border-massar-teal'}">${esc(label)} <span class="font-latin">${n}</span></button>`;
+  document.getElementById('wfChips').innerHTML = workflowCache.length ? chip('', t('bellAll'), workflowCache.length) + LC_DISPS.filter(d => counts[d]).map(d => chip(d, t('disp_' + d), counts[d])).join('') : '';
+  box.innerHTML = list.length ? `<div id="wfQueue" class="space-y-3">${capped(list.map(item => {
+    const ok = wfApprovable(item);
+    return `
+        <div data-card="${item.id}" class="wf-item p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors">
+          <div class="flex items-start gap-3 min-w-0">
+            ${approver ? `<label class="pt-0.5 shrink-0 ${ok ? 'cursor-pointer' : 'opacity-40 cursor-not-allowed'}" title="${esc(ok ? t('wfSelect') : t('notDueYet', { y: item.dueYear }))}" onclick="event.stopPropagation()">
+              <input type="checkbox" data-sel="${item.id}" ${ok ? '' : 'disabled'} ${wfSel.has(item.id) ? 'checked' : ''} onchange="toggleWfSel(${item.id}, this.checked)" class="w-4 h-4 rounded border-slate-300 text-massar-teal focus:ring-massar-teal/30" /></label>` : ''}
+            <div class="space-y-1 cursor-pointer min-w-0" onclick="openCardDrawer(${item.id})" title="${esc(t('cdOpen'))}">
+              <div class="flex flex-wrap items-center gap-2"><span class="font-latin font-extrabold text-sm text-massar-navy">${esc(item.ref_code)}</span>${statusBadge(item.status)}
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-massar-navy text-white">${esc(t('wfDisp', { d: t('disp_' + item.disposition) }))}</span></div>
+              <div class="text-sm font-bold text-slate-800">${esc(item.subject)}</div>
+              <div class="text-xs text-slate-500">${t('wfMeta', { unit: esc(item.unit_name), loc: esc(item.location || t('none')), due: item.dueYear })}</div>
+            </div>
+          </div>
+          <div class="shrink-0">
+            ${item.yearsRemaining > 0 ? `<span class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-500 inline-block">${esc(t('notDueYet', { y: item.dueYear }))}</span>`
+              : approver ? `<button onclick="openApproveModal(${item.id})" class="px-4 py-2.5 rounded-xl bg-massar-teal hover:bg-massar-tealLight text-white text-xs font-bold flex items-center gap-1.5 shadow-xs"><i class="fa-solid fa-stamp"></i><span>${esc(t('approve_' + item.disposition))}</span></button>`
+              : `<span class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-500 inline-block">${esc(t('noApprovePerm'))}</span>`}
+          </div>
+        </div>`;
+  }))}</div>${moreButton('wfQueue', list.length)}` : `<div class="p-6 text-center bg-slate-50 rounded-xl text-xs text-slate-500">${esc(t('wfEmpty'))}</div>`;
+  // "select all" toolbar (approvers, when something can be approved)
+  const selectable = list.filter(wfApprovable).length;
+  document.getElementById('wfToolbar').innerHTML = approver && selectable ? `<label class="mb-3 inline-flex items-center gap-2 text-xs font-bold text-massar-navy cursor-pointer select-none">
+      <input id="wfAll" type="checkbox" onchange="toggleWfAll(this.checked)" class="w-4 h-4 rounded border-slate-300 text-massar-teal focus:ring-massar-teal/30" />
+      ${esc(t('wfSelectAll', { n: selectable }))}</label>` : '';
+  drawWfSelection();
+}
+
+function drawWfSelection() {
+  const bar = document.getElementById('wfBar');
+  if (!bar) return;
+  document.querySelectorAll('#wfQueue .wf-item').forEach(el => {
+    const on = wfSel.has(Number(el.dataset.card));
+    el.classList.toggle('ring-2', on); el.classList.toggle('ring-massar-teal', on); el.classList.toggle('bg-massar-tealSoft/50', on);
+  });
+  const selectable = wfVisible().filter(wfApprovable).length;
+  const all = document.getElementById('wfAll');
+  if (all) { all.checked = selectable > 0 && wfSel.size === selectable; all.indeterminate = wfSel.size > 0 && wfSel.size < selectable; }
+  const n = wfSel.size;
+  bar.classList.toggle('hidden', !n);
+  if (!n) { bar.innerHTML = ''; return; }
+  const disps = new Set(workflowCache.filter(x => wfSel.has(x.id)).map(x => x.disposition));
+  bar.innerHTML = `<div class="mx-auto max-w-3xl bg-massar-navy text-white rounded-2xl shadow-2xl px-4 py-3 flex flex-wrap items-center gap-3">
+    <span class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center font-latin font-extrabold">${n}</span>
+    <div class="min-w-0 flex-1"><div class="text-sm font-extrabold">${esc(t('wfSelected', { n }))}</div>
+      ${disps.size > 1 ? `<div class="text-[11px] text-amber-200"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(t('wfMixed'))}</div>` : `<div class="text-[11px] text-slate-300">${esc(t('approve_' + [...disps][0]))}</div>`}</div>
+    <button type="button" onclick="clearWfSel()" class="px-3 py-2 rounded-xl text-xs font-bold text-slate-200 hover:bg-white/10">${esc(t('wfClearSel'))}</button>
+    <button type="button" onclick="openBatchApproveModal()" class="px-4 py-2 rounded-xl bg-massar-teal hover:bg-massar-tealLight text-white text-xs font-bold flex items-center gap-1.5"><i class="fa-solid fa-stamp"></i>${esc(t('wfApproveN', { n }))}</button>
+  </div>`;
+}
+
+function openBatchApproveModal() {
+  if (!guardWrite()) return;
+  const items = workflowCache.filter(x => wfSel.has(x.id));
+  if (!items.length) return;
+  const groups = {};
+  items.forEach(x => { (groups[x.disposition] = groups[x.disposition] || []).push(x); });
+  openModal(`<form id="batchApproveForm" class="space-y-4">
+    ${modalHeader(esc(t('wfBatchTitle', { n: items.length })), esc(t('wfBatchSub')))}
+    ${Object.keys(groups).length > 1 ? `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(t('wfMixedLong'))}</div>` : ''}
+    <div class="space-y-3 max-h-64 overflow-y-auto">
+      ${Object.entries(groups).map(([d, list]) => `<div class="rounded-xl border border-slate-200">
+        <div class="px-3 py-2 bg-slate-50 rounded-t-xl text-xs font-extrabold text-massar-navy flex items-center justify-between"><span><i class="fa-solid fa-stamp text-massar-teal"></i> ${esc(t('approve_' + d))}</span><span class="font-latin">${list.length}</span></div>
+        <ul class="divide-y divide-slate-100">${list.map(x => `<li class="px-3 py-1.5 text-xs flex items-center gap-2"><span class="font-latin font-bold text-massar-navy">${esc(x.ref_code)}</span><span class="text-slate-600 truncate">${esc(x.subject)}</span><span class="ms-auto">${statusBadge(x.status)}</span></li>`).join('')}</ul></div>`).join('')}
+    </div>
+    <div><label class="${LBL}">${esc(t('wfBatchNote'))}</label><input name="note" maxlength="500" placeholder="${esc(t('phApproveNote'))}" class="${INPUT}" />
+      <p class="text-[11px] text-slate-500 mt-1">${esc(t('wfBatchNoteHelp'))}</p></div>
+    ${formButtons(t('wfApproveN', { n: items.length }))}
+  </form>`);
+  bindForm('batchApproveForm', async d => {
+    const res = await api('POST', '/api/app/workflow/approve-batch', { ids: items.map(x => x.id), note: d.note });
+    closeModal();
+    wfSel.clear();
+    showToast(t('wfBatchDone', { n: res.approved.length }) + (res.skipped.length ? ` ${t('wfBatchSkipped', { n: res.skipped.length })}` : ''), res.skipped.length ? 'info' : 'success');
+    await renderCurrentModule(); refreshBell();
+  });
+}
+
 function auditText(raw) {
   const a = parseJson(raw);
   if (!a.k) return esc(raw);
@@ -853,6 +948,7 @@ function auditText(raw) {
   if (p.disp) p.disp = t('disp_' + p.disp);
   if (p.role) p.role = t('role_' + p.role);
   if (p.plan) p.plan = t('plan_' + p.plan);
+  if (a.k === 'batch.approved' && !p.note) p.note = '—';
   Object.keys(p).forEach(k => { p[k] = esc(Array.isArray(p[k]) ? p[k].join(', ') : p[k]); });
   return t('a_' + a.k, p);
 }
