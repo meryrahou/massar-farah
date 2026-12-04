@@ -34,14 +34,38 @@ function guardWrite() {
   return true;
 }
 
+// ---------------------------------------------------------------- long lists: first 20, then "show more"
+// Everything is rendered (search, counts and exports stay complete); items past the first batch are
+// only hidden, and the button reveals them 20 at a time without reloading anything.
+const LIST_STEP = 20;
+const capped = items => items.map((h, i) => (i < LIST_STEP ? h : h.replace(/^(\s*<[a-z]+)/i, '$1 data-more hidden'))).join('');
+function moreButton(listId, total) {
+  if (total <= LIST_STEP) return '';
+  return `<div id="${listId}-more" class="pt-4 flex flex-wrap items-center justify-center gap-2 no-print">
+    <button type="button" onclick="showMore('${listId}')" class="px-4 py-2 rounded-xl border border-slate-300 hover:border-massar-teal hover:text-massar-teal text-massar-navy text-xs font-bold flex items-center gap-2 transition-colors">
+      <i class="fa-solid fa-chevron-down text-[10px]"></i><span>${esc(t('loadMore'))}</span><span data-count class="font-latin text-slate-400 font-semibold" dir="ltr">${LIST_STEP} / ${total}</span></button>
+    <button type="button" onclick="showMore('${listId}', true)" class="px-3 py-2 rounded-xl text-massar-teal hover:underline text-xs font-bold">${esc(t('showAll'))}</button></div>`;
+}
+function showMore(listId, all = false) {
+  const box = document.getElementById(listId);
+  const bar = document.getElementById(listId + '-more');
+  if (!box || !bar) return;
+  const hidden = [...box.querySelectorAll('[data-more][hidden]')];
+  hidden.slice(0, all ? hidden.length : LIST_STEP).forEach(el => el.removeAttribute('hidden'));
+  const total = box.querySelectorAll('[data-more]').length + LIST_STEP;
+  const shown = total - box.querySelectorAll('[data-more][hidden]').length;
+  if (shown >= total) bar.remove();
+  else bar.querySelector('[data-count]').textContent = `${shown} / ${total}`;
+}
+
 function pageHeader(title, desc, actions = '', descHtml = false) {
   return `<div class="bg-white p-5 rounded-2xl border border-massar-border shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4 no-print">
-    <div><h1 class="text-xl sm:text-2xl font-extrabold text-massar-navy">${esc(title)}</h1>
+    <div class="min-w-0"><h1 class="text-xl sm:text-2xl font-extrabold text-massar-navy">${esc(title)}</h1>
     <p class="text-xs sm:text-sm text-slate-500 mt-1">${descHtml ? desc : esc(desc)}</p></div>
-    ${actions ? `<div class="flex flex-wrap items-center gap-2">${actions}</div>` : ''}</div>`;
+    ${actions ? `<div class="flex flex-wrap items-center lg:justify-end gap-2 lg:shrink-0 lg:max-w-[55%]">${actions}</div>` : ''}</div>`;
 }
 const btn = (onclick, icon, label, cls = 'bg-massar-teal hover:bg-massar-tealLight') =>
-  `<button onclick="${onclick}" class="px-4 py-2.5 rounded-xl ${cls} text-white text-xs font-bold flex items-center gap-2 shadow-xs"><i class="fa-solid ${icon}"></i><span>${esc(label)}</span></button>`;
+  `<button onclick="${onclick}" class="px-4 py-2.5 rounded-xl ${cls} text-white text-xs font-bold flex items-center gap-2 shadow-xs sm:whitespace-nowrap"><i class="fa-solid ${icon}"></i><span>${esc(label)}</span></button>`;
 const formButtons = label => `<div class="flex justify-end gap-2 pt-2">
   <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">${esc(t('cancel'))}</button>
   <button type="submit" class="px-5 py-2 rounded-xl bg-massar-teal hover:bg-massar-tealLight text-white text-xs font-bold disabled:opacity-60">${esc(label)}</button></div>`;
@@ -113,13 +137,13 @@ async function renderDashboard() {
         <p class="text-xs text-slate-500">${esc(t('alertsDesc'))}</p></div>
         <button onclick="navigateTo('workflow')" class="text-xs font-bold text-massar-teal hover:underline">${esc(t('gotoWorkflow'))}</button>
       </div>
-      <div class="divide-y divide-slate-100">
-        ${d.alerts.length ? d.alerts.map(a => `
+      <div id="dbAlerts" class="divide-y divide-slate-100">
+        ${d.alerts.length ? capped(d.alerts.map(a => `
           <div class="py-3.5 flex items-start gap-3">
-            <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${STATUS_BADGE[a.status]} shrink-0 mt-0.5">${esc(t('status_' + a.status))}</span>
-            <div><div class="text-sm font-extrabold text-massar-navy"><span class="font-latin">${esc(a.ref_code)}</span> — ${esc(a.subject)}</div>
+            <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${STATUS_BADGE[a.status]} shrink-0 mt-0.5 sm:w-36 text-center whitespace-nowrap">${esc(t('status_' + a.status))}</span>
+            <div class="min-w-0"><div class="text-sm font-extrabold text-massar-navy"><span class="font-latin">${esc(a.ref_code)}</span> — ${esc(a.subject)}</div>
             <div class="text-xs text-slate-500 mt-0.5">${t('alertMeta', { unit: esc(a.unit_name), y: a.closing_year, n: a.current_years + a.intermediate_years, due: a.dueYear, disp: esc(t('disp_' + a.disposition)) })}</div></div>
-          </div>`).join('') : `<div class="py-6 text-center text-xs text-slate-500">${esc(t('noAlerts'))}</div>`}
+          </div>`)) + moreButton('dbAlerts', d.alerts.length) : `<div class="py-6 text-center text-xs text-slate-500">${esc(t('noAlerts'))}</div>`}
       </div>
     </div>
   </div>`;
@@ -173,7 +197,7 @@ async function renderStructure() {
               <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-md text-xs font-semibold ${PLAN_CHIP[k]}">${esc(t('ut_' + u.type))}</span></td>
               <td class="py-3 px-4 text-slate-600 text-xs">${esc(u.parent_name || t('none'))}</td>
               <td class="py-3 px-4 font-semibold text-slate-800">${u.correspondent ? `<i class="fa-regular fa-user text-massar-teal rtl:ml-1 ltr:mr-1"></i>${esc(u.correspondent)}` : t('none')}</td>
-              <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full bg-massar-tealSoft text-massar-teal text-[11px] font-bold">${esc(t('ur_' + u.role))}</span></td>
+              <td class="py-3 px-4"><span class="inline-block whitespace-nowrap px-2.5 py-0.5 rounded-full bg-massar-tealSoft text-massar-teal text-[11px] font-bold">${esc(t('ur_' + u.role))}</span></td>
               ${w ? `<td class="py-3 px-4"><div class="flex items-center justify-center gap-1.5">
                 <button onclick="openUnitModal(${u.id})" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-massar-teal text-massar-navy text-xs font-bold whitespace-nowrap">${esc(t('editAssign'))}</button>
                 ${units.length > 1 ? `<button onclick="openMergeModal(${u.id})" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-massar-teal text-massar-navy text-xs" title="${esc(t('mergeUnit'))}"><i class="fa-solid fa-code-merge"></i></button>` : ''}
@@ -187,8 +211,8 @@ async function renderStructure() {
 
     <div class="bg-white rounded-2xl border border-massar-border p-5 shadow-xs">
       <h2 class="text-base font-extrabold text-massar-navy mb-3 flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left text-massar-teal"></i><span>${esc(t('histTitle'))}</span></h2>
-      <div class="space-y-2.5">
-        ${history.length ? history.map(h => {
+      <div id="stHistory" class="space-y-2.5">
+        ${history.length ? capped(history.map(h => {
           const note = parseJson(h.note);
           const parts = [];
           if (h.type === 'created' && note.corr) parts.push(t('corrAssigned', { c: note.corr }));
@@ -201,8 +225,8 @@ async function renderStructure() {
             ${parts.length ? `<p class="text-slate-600 mt-1">${esc(parts.join(' '))}</p>` : ''}</div>
             <div class="text-slate-400 shrink-0 text-[11px]"><div><i class="fa-regular fa-calendar rtl:ml-1 ltr:mr-1"></i>${fmtDate(h.created_at, true)}</div><div>${esc(t('by', { u: h.user_name }))}</div></div>
           </div>`;
-        }).join('') : `<div class="text-xs text-slate-500">${esc(t('noData'))}</div>`}
-      </div>
+        })) : `<div class="text-xs text-slate-500">${esc(t('noData'))}</div>`}
+      </div>${moreButton('stHistory', history.length)}
     </div>
   </div>`;
 }
@@ -213,13 +237,13 @@ function openUnitModal(id) {
   const parents = unitsCache.filter(x => !u || x.id !== u.id);
   openModal(`<form id="unitForm" class="space-y-4">
     ${modalHeader(esc(t(u ? 'editUnitTitle' : 'addUnitTitle')))}
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
       <div><label class="${LBL}">${esc(t('lblUnitCode'))}</label><input name="code" required maxlength="30" value="${esc(u?.code || '')}" placeholder="DSI-05" class="${INPUT} font-latin" /></div>
       <div><label class="${LBL}">${esc(t('lblUnitType'))}</label><select name="type" class="${INPUT}">${options(UNIT_TYPES, u?.type || 'directorate', v => t('ut_' + v))}</select></div>
     </div>
     <div><label class="${LBL}">${esc(t('lblUnitName'))}</label><input name="name" required maxlength="200" value="${esc(u?.name || '')}" placeholder="${esc(t('phUnitName'))}" class="${INPUT}" /></div>
     <div><label class="${LBL}">${esc(t('lblParent'))}</label><select name="parent_id" class="${INPUT}"><option value="">${esc(t('noParent'))}</option>${options(parents.map(p => p.id), u?.parent_id, v => { const p = parents.find(x => x.id === v); return `${p.code} — ${p.name}`; })}</select></div>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
       <div><label class="${LBL}">${esc(t('lblCorr'))}</label><input name="correspondent" maxlength="120" value="${esc(u?.correspondent || '')}" placeholder="${esc(t('phCorr'))}" class="${INPUT}" /></div>
       <div><label class="${LBL}">${esc(t('lblRoleLevel'))}</label><select name="role" class="${INPUT}">${options(UNIT_ROLES, u?.role || 'correspondent', v => t('ur_' + v))}</select></div>
     </div>
@@ -336,8 +360,8 @@ async function renderTgda() {
 
     <div class="bg-white rounded-2xl border border-massar-border p-5 shadow-xs">
       <h2 class="text-base font-extrabold text-massar-navy mb-3 flex items-center gap-2"><i class="fa-solid fa-file-signature text-massar-teal"></i><span>${esc(t('ruleLogTitle'))}</span></h2>
-      <div class="space-y-2.5">
-        ${log.length ? log.map(l => {
+      <div id="ruleLog" class="space-y-2.5">
+        ${log.length ? capped(log.map(l => {
           const d = parseJson(l.details);
           const change = t('rl_' + l.change_type, { title: d.title, cy: d.cy, iy: d.iy, disp: t('disp_' + d.disp), pcy: d.prev?.cy, piy: d.prev?.iy, pdisp: d.prev ? t('disp_' + d.prev.disp) : '' });
           const impact = t('impact_' + l.change_type, { code: l.rule_code, n: d.affected ?? 0 });
@@ -347,8 +371,8 @@ async function renderTgda() {
             <div class="text-massar-teal font-semibold"><strong>${esc(t('rlImpact'))}</strong> ${esc(impact)}</div></div>
             <div class="text-[11px] text-slate-400 shrink-0"><div>${fmtDate(l.created_at, true)}</div><div>${esc(t('rlUser', { u: l.user_name }))}</div></div>
           </div>`;
-        }).join('') : `<div class="text-xs text-slate-500">${esc(t('noData'))}</div>`}
-      </div>
+        })) : `<div class="text-xs text-slate-500">${esc(t('noData'))}</div>`}
+      </div>${moreButton('ruleLog', log.length)}
     </div>
   </div>`;
 }
@@ -358,22 +382,22 @@ function openRuleModal(id) {
   const r = id ? rulesCache.find(x => x.id === id) : null;
   openModal(`<form id="ruleForm" class="space-y-4">
     ${modalHeader(esc(r ? t('editRuleTitle', { c: r.code }) : t('addRuleTitle')))}
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
       <div><label class="${LBL}">${esc(t('lblRuleCode'))}</label><input name="code" required maxlength="30" value="${esc(r?.code || '')}" placeholder="045" class="${INPUT} font-latin" /></div>
       <div class="sm:col-span-2"><label class="${LBL}">${esc(t('lblRuleTitle'))}</label><input name="title" required maxlength="250" value="${esc(r?.title || '')}" placeholder="${esc(t('phRuleTitle'))}" class="${INPUT}" /></div>
     </div>
     <div><label class="${LBL}">${esc(t('lblRuleDesc'))}</label><textarea name="description" rows="2" maxlength="2000" placeholder="${esc(t('phRuleDesc'))}" class="${INPUT}">${esc(r?.description || '')}</textarea></div>
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
       <div><label class="${LBL}">${esc(t('lblMedium'))}</label><input name="medium" maxlength="100" value="${esc(r?.medium || '')}" placeholder="${esc(t('phMedium'))}" class="${INPUT}" /></div>
       <div><label class="${LBL}">${esc(t('lblMainHolder'))}</label><select name="unit_id" class="${INPUT}"><option value="">${esc(t('none'))}</option>${options(unitsCache.map(u => u.id), r?.unit_id, v => unitsCache.find(u => u.id === v).name)}</select></div>
       <div><label class="${LBL}">${esc(t('lblSecondary'))}</label><input name="secondary_holder" maxlength="200" value="${esc(r?.secondary_holder || '')}" placeholder="${esc(t('phSecondary'))}" class="${INPUT}" /></div>
     </div>
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
       <div><label class="${LBL}">${esc(t('lblCurrentYears'))}</label><input name="current_years" type="number" min="0" max="100" required value="${r?.current_years ?? 2}" class="${INPUT}" /></div>
       <div><label class="${LBL}">${esc(t('lblInterYears'))}</label><input name="intermediate_years" type="number" min="0" max="200" required value="${r?.intermediate_years ?? 5}" class="${INPUT}" /></div>
       <div><label class="${LBL}">${esc(t('lblDisposition'))}</label><select name="disposition" class="${INPUT}">${options(DISPOSITIONS, r?.disposition || 'permanent', v => t('disp_' + v))}</select></div>
     </div>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
       <div><label class="${LBL}">${esc(t('lblHistValue'))}</label><input name="historical_value" maxlength="300" value="${esc(r?.historical_value || '')}" placeholder="${esc(t('phHistValue'))}" class="${INPUT}" /></div>
       <div><label class="${LBL}">${esc(t('lblNotes'))}</label><input name="notes" maxlength="1000" value="${esc(r?.notes || '')}" class="${INPUT}" /></div>
     </div>
@@ -423,10 +447,10 @@ async function renderLifecycle() {
     <div class="bg-white rounded-2xl border border-massar-border shadow-xs overflow-hidden">
       <div class="p-4 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
         <span class="text-xs font-extrabold text-massar-navy"><i class="fa-solid fa-route text-massar-teal rtl:ml-1.5 ltr:mr-1.5"></i><span id="lcCount"></span></span>
-        <div class="flex flex-wrap items-center gap-2">
-          <input id="lcQ" oninput="lcFilter.q=this.value; drawCards()" value="${esc(lcFilter.q)}" placeholder="${esc(t('filterSearch'))}" class="rounded-xl border border-slate-300 py-1.5 px-3 text-xs w-48" />
-          <select onchange="lcFilter.status=this.value; drawCards()" class="rounded-xl border border-slate-300 py-1.5 px-2 text-xs bg-white"><option value="">${esc(t('filterStatus'))}: ${esc(t('filterAll'))}</option>${options(['active', 'near', 'due', 'overdue', 'done'], lcFilter.status, v => t('status_' + v))}</select>
-          ${S.me.user.role !== 'correspondent' ? `<select onchange="lcFilter.unit=this.value; drawCards()" class="rounded-xl border border-slate-300 py-1.5 px-2 text-xs bg-white max-w-[200px]"><option value="">${esc(t('filterUnit'))}: ${esc(t('filterAll'))}</option>${options(units.map(u => u.id), lcFilter.unit, v => units.find(u => u.id === v).name)}</select>` : ''}
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <input id="lcQ" oninput="lcFilter.q=this.value; drawCards()" value="${esc(lcFilter.q)}" placeholder="${esc(t('filterSearch'))}" class="h-9 rounded-xl border border-slate-300 px-3 text-xs w-full sm:w-48" />
+          <select onchange="lcFilter.status=this.value; drawCards()" class="h-9 rounded-xl border border-slate-300 py-0 px-2 text-xs bg-white w-full sm:w-auto"><option value="">${esc(t('filterStatus'))}: ${esc(t('filterAll'))}</option>${options(['active', 'near', 'due', 'overdue', 'done'], lcFilter.status, v => t('status_' + v))}</select>
+          ${S.me.user.role !== 'correspondent' ? `<select onchange="lcFilter.unit=this.value; drawCards()" class="h-9 rounded-xl border border-slate-300 py-0 px-2 text-xs bg-white w-full sm:w-auto sm:max-w-[200px]"><option value="">${esc(t('filterUnit'))}: ${esc(t('filterAll'))}</option>${options(units.map(u => u.id), lcFilter.unit, v => units.find(u => u.id === v).name)}</select>` : ''}
         </div>
       </div>
       <div class="overflow-x-auto">
@@ -439,6 +463,7 @@ async function renderLifecycle() {
           <tbody id="cardsBody" class="divide-y divide-slate-100"></tbody>
         </table>
       </div>
+      <div id="cardsMoreSlot" class="pb-4"></div>
     </div>
   </div>`;
 }
@@ -453,7 +478,7 @@ function drawCards() {
   document.getElementById('lcCount').textContent = t('cardsTable', { n: list.length });
   const w = can('cards.write');
   const del = can('cards.delete');
-  body.innerHTML = list.length ? list.map(c => {
+  body.innerHTML = list.length ? capped(list.map(c => {
     const act = c.stage === 'approved' ? parseJson(c.action_taken) : null;
     return `<tr class="hover:bg-slate-50 transition-colors align-top">
     <td class="py-3 px-3 font-latin font-extrabold text-massar-navy whitespace-nowrap">${esc(c.ref_code)}</td>
@@ -469,7 +494,9 @@ function drawCards() {
       <button onclick="openCardModal(${c.id})" class="px-2 py-1 rounded-lg border border-slate-200 hover:border-massar-teal text-massar-navy" title="${esc(t('edit'))}"><i class="fa-regular fa-pen-to-square"></i></button>
       ${del ? `<button onclick="deleteCard(${c.id})" class="px-2 py-1 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600" title="${esc(t('del'))}"><i class="fa-regular fa-trash-can"></i></button>` : ''}</div>`}</td>` : ''}
   </tr>`;
-  }).join('') : `<tr><td colspan="9" class="py-8 text-center text-slate-500">${esc(t('noCards'))}</td></tr>`;
+  })) : `<tr><td colspan="9" class="py-8 text-center text-slate-500">${esc(t('noCards'))}</td></tr>`;
+  const slot = document.getElementById('cardsMoreSlot');
+  if (slot) slot.innerHTML = moreButton('cardsBody', list.length);
 }
 
 function computePreview(closingYear, rule) {
@@ -488,12 +515,12 @@ async function openCardModal(id) {
   const unitOpts = myScopeUnits();
   openModal(`<form id="cardForm" class="space-y-4">
     ${modalHeader(esc(c ? t('editCardTitle', { r: c.ref_code }) : t('addCardTitle')), esc(t('addCardSub')))}
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
       <div><label class="${LBL}">${esc(t('lblRef'))}</label><input name="ref_code" required maxlength="60" value="${esc(c?.ref_code || '')}" placeholder="DEC-2021-104" class="${INPUT} font-latin" /></div>
       <div><label class="${LBL}">${esc(t('lblClosing'))}</label><input name="closing_year" type="number" min="1900" max="${new Date().getFullYear() + 5}" required value="${c?.closing_year || new Date().getFullYear() - 1}" oninput="drawCardPreview()" class="${INPUT}" /></div>
     </div>
     <div><label class="${LBL}">${esc(t('lblSubject'))}</label><input name="subject" required maxlength="300" value="${esc(c?.subject || '')}" placeholder="${esc(t('phSubject'))}" class="${INPUT}" /></div>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
       <div><label class="${LBL}">${esc(t('lblRule'))}</label><select name="rule_id" onchange="drawCardPreview()" class="${INPUT}">${options(rulesCache.map(r => r.id), c?.rule_id, v => { const r = rulesCache.find(x => x.id === v); return `${r.code} — ${r.title} (${r.current_years}+${r.intermediate_years})`; })}</select></div>
       <div><label class="${LBL}">${esc(t('lblUnit'))}</label><select name="unit_id" class="${INPUT}">${options(unitOpts.map(u => u.id), c?.unit_id, v => unitOpts.find(u => u.id === v).name)}</select></div>
     </div>
@@ -552,7 +579,7 @@ async function renderWorkflow() {
     ${pageHeader(t('wfTitle'), t('wfDesc'))}
     <div class="bg-white rounded-2xl border border-massar-border p-5 sm:p-6 shadow-xs">
       <h2 class="text-base font-extrabold text-massar-navy mb-4 flex items-center gap-2"><i class="fa-solid fa-clipboard-check text-massar-teal"></i><span>${esc(t('wfQueue', { n: pending.length }))}</span></h2>
-      ${pending.length ? `<div class="space-y-3">${pending.map(item => `
+      ${pending.length ? `<div id="wfQueue" class="space-y-3">${capped(pending.map(item => `
         <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div class="space-y-1">
             <div class="flex flex-wrap items-center gap-2"><span class="font-latin font-extrabold text-sm text-massar-navy">${esc(item.ref_code)}</span>${statusBadge(item.status)}
@@ -565,7 +592,7 @@ async function renderWorkflow() {
               : approver ? `<button onclick="openApproveModal(${item.id})" class="px-4 py-2.5 rounded-xl bg-massar-teal hover:bg-massar-tealLight text-white text-xs font-bold flex items-center gap-1.5 shadow-xs"><i class="fa-solid fa-stamp"></i><span>${esc(t('approve_' + item.disposition))}</span></button>`
               : `<span class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-500 inline-block">${esc(t('noApprovePerm'))}</span>`}
           </div>
-        </div>`).join('')}</div>` : `<div class="p-6 text-center bg-slate-50 rounded-xl text-xs text-slate-500">${esc(t('wfEmpty'))}</div>`}
+        </div>`))}</div>${moreButton('wfQueue', pending.length)}` : `<div class="p-6 text-center bg-slate-50 rounded-xl text-xs text-slate-500">${esc(t('wfEmpty'))}</div>`}
     </div>
 
     <div class="bg-white rounded-2xl border border-massar-border shadow-xs overflow-hidden">
@@ -676,7 +703,7 @@ function drawReport() {
         <th class="${td} text-center">${esc(t('th_rule'))}</th><th class="${td} text-center">${esc(t('th_closing'))}</th><th class="${td} text-center">${esc(t('th_dueShort'))}</th>
         <th class="${td} text-center">${esc(t('th_disp'))}</th><th class="${td} text-start">${esc(t('th_location'))}</th><th class="${td} text-center">${esc(t('th_status'))}</th></tr></thead>
       <tbody>${rows.length ? rows.map(c => `<tr>
-        <td class="${td} font-latin font-bold">${esc(c.ref_code)}</td><td class="${td}">${esc(c.subject)}</td><td class="${td}">${esc(c.unit_name)}</td>
+        <td class="${td} font-latin font-bold whitespace-nowrap">${esc(c.ref_code)}</td><td class="${td}">${esc(c.subject)}</td><td class="${td}">${esc(c.unit_name)}</td>
         <td class="${td} text-center font-latin">${esc(c.rule_code)}</td><td class="${td} text-center">${c.closing_year}</td><td class="${td} text-center font-bold">${c.dueYear}</td>
         <td class="${td} text-center font-bold">${esc(t('disp_' + c.disposition))}</td><td class="${td}">${esc(c.location)}</td><td class="${td} text-center font-bold">${esc(t('status_' + c.status))}</td>
       </tr>`).join('') : `<tr><td colspan="9" class="${td} text-center text-slate-500">${esc(t('noCards'))}</td></tr>`}</tbody>
@@ -958,7 +985,7 @@ async function renderSettings() {
     ${pageHeader(t('setTitle'), t('setDesc'))}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       ${card('fa-id-badge', t('profileTitle'), `<form id="profileForm" class="space-y-3">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
           <div><label class="${LBL}">${esc(t('lblName'))}</label><input name="name" required maxlength="120" value="${esc(u.name)}" class="${INPUT}" /></div>
           <div><label class="${LBL}">${esc(t('lblTitle'))}</label><input name="title" maxlength="120" value="${esc(u.title || '')}" class="${INPUT}" /></div>
         </div>
@@ -993,7 +1020,7 @@ async function renderSettings() {
 
       ${card('fa-building-lock', t('instTitle'), `${admin ? `<form id="instForm" class="space-y-3">
           <div><label class="${LBL}">${esc(t('lblInstName'))}</label><input name="name" required maxlength="200" value="${esc(S.me.institution.name)}" class="${INPUT}" /></div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
             <div><label class="${LBL}">${esc(t('lblInstPhone'))}</label><input name="phone" maxlength="40" value="${esc(S.me.institution.phone || '')}" class="${INPUT}" dir="ltr" /></div>
             <div><label class="${LBL}">${esc(t('lblInstAddress'))}</label><input name="address" maxlength="300" value="${esc(S.me.institution.address || '')}" class="${INPUT}" /></div>
           </div>
@@ -1017,7 +1044,7 @@ async function renderSettings() {
         <tbody class="divide-y divide-slate-100">${users.map(x => `<tr class="hover:bg-slate-50">
           <td class="py-3 px-4 font-bold text-massar-navy">${esc(x.name)}${x.title ? `<div class="text-[11px] text-slate-500 font-normal">${esc(x.title)}</div>` : ''}</td>
           <td class="py-3 px-4 font-latin text-slate-600">${esc(x.email)}</td>
-          <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded-full bg-massar-tealSoft text-massar-teal text-[11px] font-bold">${esc(t('role_' + x.role))}</span></td>
+          <td class="py-3 px-4"><span class="inline-block px-2.5 py-0.5 rounded-full bg-massar-tealSoft text-massar-teal text-[11px] font-bold leading-snug">${esc(t('role_' + x.role))}</span></td>
           <td class="py-3 px-4 text-slate-600">${esc(x.unit_name || t('none'))}</td>
           <td class="py-3 px-4 text-center">${!x.active ? `<span class="text-rose-600 font-bold">${esc(t('userInactive'))}</span>` : x.activated ? `<span class="text-emerald-700 font-bold">${esc(t('userActive'))}</span>` : `<span class="text-amber-700 font-bold">${esc(t('userPending'))}</span>`}</td>
           <td class="py-3 px-4 font-latin text-slate-500 whitespace-nowrap">${fmtDate(x.last_login, true)}</td>
@@ -1054,12 +1081,12 @@ function openUserModal(id) {
   const x = id ? usersCache.find(u => u.id === id) : null;
   openModal(`<form id="userForm" class="space-y-4">
     ${modalHeader(esc(t(x ? 'editUserTitle' : 'inviteTitle')))}
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
       <div><label class="${LBL}">${esc(t('lblName'))}</label><input name="name" required maxlength="120" value="${esc(x?.name || '')}" class="${INPUT}" /></div>
       <div><label class="${LBL}">${esc(t('lblTitle'))}</label><input name="title" maxlength="120" value="${esc(x?.title || '')}" class="${INPUT}" /></div>
     </div>
     <div><label class="${LBL}">${esc(t('th_email'))}</label><input name="email" type="email" ${x ? 'disabled' : 'required'} dir="ltr" value="${esc(x?.email || '')}" class="${INPUT} rtl:text-right ${x ? 'bg-slate-100' : ''}" /></div>
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
       <div><label class="${LBL}">${esc(t('lblUserRole'))}</label><select name="role" class="${INPUT}">${options(INST_ROLES, x?.role || 'correspondent', v => t('role_' + v))}</select></div>
       <div><label class="${LBL}">${esc(t('lblUserUnit'))}</label><select name="unit_id" class="${INPUT}"><option value="">${esc(t('none'))}</option>${options(unitsCache.map(u => u.id), x?.unit_id, v => unitsCache.find(u => u.id === v).name)}</select></div>
       <div><label class="${LBL}">${esc(t('lblLang'))}</label><select name="lang" class="${INPUT}">${options(['ar', 'fr', 'en'], x?.lang || S.lang, v => ({ ar: 'العربية', fr: 'Français', en: 'English' }[v]))}</select></div>

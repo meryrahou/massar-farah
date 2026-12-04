@@ -261,11 +261,11 @@ function renderShell() {
     const soon = document.getElementById('renewSoonBanner');
     soon.classList.toggle('hidden', !(days <= 60 && can('subscription.manage')));
     document.getElementById('renewSoonText').textContent = t('renewSoonTitle', { n: days, d: S.me.subscription.end_date });
-    badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30';
+    badge.className = 'shrink-0 whitespace-nowrap text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30';
     badge.textContent = t('subActive');
     banner.classList.add('hidden');
   } else {
-    badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold border border-rose-500/30';
+    badge.className = 'shrink-0 whitespace-nowrap text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold border border-rose-500/30';
     badge.textContent = t('subExpired');
     banner.classList.remove('hidden');
     document.getElementById('renewSoonBanner').classList.add('hidden');
@@ -534,7 +534,7 @@ async function ensurePushSubscription(interactive) {
   if (!pushSupported() || !S.config?.vapidPublicKey) return false;
   try {
     const reg = await navigator.serviceWorker.register('/sw.js');
-    if (Notification.permission === 'default' && !interactive) return false;
+    if (Notification.permission !== 'granted' && !interactive) return false; // silent sync at login: never prompt or warn
     if (Notification.permission !== 'granted') {
       const p = await Notification.requestPermission();
       if (p !== 'granted') { showToast(t('notifPushDenied'), 'error'); return false; }

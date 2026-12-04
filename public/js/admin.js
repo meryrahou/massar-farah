@@ -99,11 +99,11 @@ async function openInstUsersModal(id) {
 
     <form id="instUserForm" class="mt-5 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
       <div class="text-sm font-extrabold text-massar-navy"><i class="fa-solid fa-user-plus text-massar-teal"></i> ${esc(t('addUser'))}</div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
         <div><label class="${LBL}">${esc(t('lblName'))}</label><input name="name" required maxlength="120" class="${INPUT}" /></div>
         <div><label class="${LBL}">${esc(t('th_email'))}</label><input name="email" type="email" required dir="ltr" class="${INPUT}" /></div>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
         <div><label class="${LBL}">${esc(t('lblUserRole'))}</label><select name="role" class="${INPUT}">${options(['admin', 'supervisor', 'approver', 'correspondent', 'viewer'], 'admin', v => t('role_' + v))}</select></div>
         <div><label class="${LBL}">${esc(t('lblUserUnit'))}</label><select name="unit_id" class="${INPUT}"><option value="">${esc(t('none'))}</option>${options(units.map(u => u.id), '', v => units.find(u => u.id === v).name)}</select></div>
         <div><label class="${LBL}">${esc(t('lblLang'))}</label><select name="lang" class="${INPUT}">${options(['ar', 'fr', 'en'], S.lang, v => ({ ar: 'العربية', fr: 'Français', en: 'English' }[v]))}</select></div>
@@ -139,11 +139,11 @@ function openActivateModal(id) {
   openModal(`<form id="activateForm" class="space-y-4">
     ${modalHeader(esc(t('activateTitle', { r: r.ref })), esc(`${r.org_name} — ${t('plan_' + r.plan)}`))}
     <p class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-2.5">${esc(t(S.config?.emailEnabled ? 'activateNote' : 'activateNoteNoMail'))}</p>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
       <div><label class="${LBL}">${esc(t('lblPaymentMethod'))}</label><select name="payment_method" class="${INPUT}">${options(PAY_METHODS, 'ccp', v => t('pay_' + v))}</select></div>
       <div><label class="${LBL}">${esc(t('lblInvoiceRef'))}</label><input name="invoice_ref" maxlength="60" class="${INPUT} font-latin" /></div>
     </div>
-    ${r.kind === 'new' ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    ${r.kind === 'new' ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
       <div><label class="${LBL}">${esc(t('lblAdminName'))}</label><input name="admin_name" required maxlength="120" value="${esc(r.contact_name || '')}" class="${INPUT}" /></div>
       <div><label class="${LBL}">${esc(t('lblAdminEmail'))}</label><input name="admin_email" type="email" required dir="ltr" value="${esc(r.email)}" class="${INPUT}" /></div>
     </div>` : ''}
@@ -163,7 +163,7 @@ function openAddPeriodModal(id) {
   const i = adminData.institutions.find(x => x.id === id);
   openModal(`<form id="periodForm" class="space-y-4">
     ${modalHeader(esc(t('addPeriod')), esc(i.name))}
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
       <div><label class="${LBL}">${esc(t('th_plan'))}</label><select name="plan" class="${INPUT}">${options(['1y', '2y'], '1y', v => t('plan_' + v))}</select></div>
       <div><label class="${LBL}">${esc(t('lblPaymentMethod'))}</label><select name="payment_method" class="${INPUT}">${options(PAY_METHODS, 'ccp', v => t('pay_' + v))}</select></div>
       <div><label class="${LBL}">${esc(t('lblInvoiceRef'))}</label><input name="invoice_ref" maxlength="60" class="${INPUT} font-latin" /></div>
@@ -200,12 +200,12 @@ function openNewInstitutionModal() {
   openModal(`<form id="newInstForm" class="space-y-4">
     ${modalHeader(esc(t('newInstitution')))}
     <div><label class="${LBL}">${esc(t('lblOrgName'))}</label><input name="org_name" required maxlength="200" class="${INPUT}" /></div>
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
       <div><label class="${LBL}">${esc(t('lblOrgType'))}</label><select name="org_type" class="${INPUT}">${options(ORG_TYPES_UI, 'public_institution', v => t('org_' + v))}</select></div>
       <div><label class="${LBL}">${esc(t('th_plan'))}</label><select name="plan" class="${INPUT}">${options(['1y', '2y'], '1y', v => t('plan_' + v))}</select></div>
       <div><label class="${LBL}">${esc(t('lblLang'))}</label><select name="lang" class="${INPUT}">${options(['ar', 'fr', 'en'], 'ar', v => ({ ar: 'العربية', fr: 'Français', en: 'English' }[v]))}</select></div>
     </div>
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
       <div><label class="${LBL}">${esc(t('lblContactName'))}</label><input name="contact_name" maxlength="120" class="${INPUT}" /></div>
       <div><label class="${LBL}">${esc(t('th_email'))}</label><input name="email" type="email" required dir="ltr" class="${INPUT}" /></div>
       <div><label class="${LBL}">${esc(t('lblPhone'))}</label><input name="phone" maxlength="40" dir="ltr" class="${INPUT}" /></div>
